@@ -1,0 +1,29 @@
+# Dependencias
+node_modules/
+
+# Entornos y secretos
+.env
+.env.*
+!.env.example
+
+# Compilación y empaquetado
+dist/
+build/
+
+# Cobertura y pruebas
+coverage/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Archivos locales / multimedia
+fondo_participantes.png
+
