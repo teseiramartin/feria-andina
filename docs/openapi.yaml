@@ -1,0 +1,449 @@
+openapi: 3.1.0
+info:
+  title: Feria Andina API
+  version: 0.1.0
+  description: >-
+    Contrato de los endpoints implementados. La versión coincide con api/package.json.
+    El catálogo es público. Crear un pedido requiere un consumidor autenticado;
+    comprueba disponibilidad sin reservar ni descontar stock. Un pedido pendiente
+    no garantiza disponibilidad. No hay login, registro, consulta ni confirmación
+    de pedidos implementados. Archivo estático: Express no sirve Swagger UI.
+servers:
+  - url: http://127.0.0.1:3001
+    description: Express local, sin prefijo /api
+  - url: http://127.0.0.1:5173/api
+    description: Proxy de desarrollo de Vite; elimina /api antes de enviar a Express
+tags:
+  - name: Productos
+    description: Catálogo público paginado de productos por cooperativa.
+  - name: Pedidos
+    description: Creación de pedidos pendientes por consumidores autenticados.
+paths:
+  /productos:
+    get:
+      tags: [Productos]
+      operationId: obtenerProductos
+      summary: Listar una página del catálogo de una cooperativa
+      description: >-
+        Catálogo público, veinte productos por página, orden nombre ASC e id ASC.
+        Incluye productos con stock cero. El cuerpo es un arreglo, sin total ni
+        metadatos. Cooperativa existente sin productos o página sin resultados:
+        200 con []. Cooperativa inexistente: 404. No aplica el filtro de actividad
+        del flujo de pedidos. Parámetros no documentados no son validados por
+        este middleware; no se promete rechazarlos.
+      security: []
+      parameters:
+        - name: cooperativaId
+          in: query
+          required: true
+          description: >-
+            Entero positivo enviado únicamente con dígitos decimales. Se admiten
+            ceros iniciales; se rechazan signos, espacios, fracciones, exponentes,
+            valores repetidos, arrays y objetos. Obligatorio incluso si hay pagina.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 2147483647
+          example: 1
+        - name: pagina
+          in: query
+          required: false
+          description: >-
+            Mismas restricciones léxicas que cooperativaId. El valor 1 se usa
+            solo si el parámetro está ausente, no cuando está vacío o es inválido.
+            Máximo floor(Number.MAX_SAFE_INTEGER / 20), para el cálculo del offset.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+            maximum: 450359962737049
+            default: 1
+          example: 1
+      responses:
+        '200':
+          description: Página del catálogo, incluidos productos sin stock
+          content:
+            application/json:
+              schema:
+                type: array
+                minItems: 0
+                maxItems: 20
+                items:
+                  $ref: '#/components/schemas/Producto'
+              examples:
+                datosDeDesarrollo:
+                  summary: Ejemplo coherente con postgresql-m4-datos.sql
+                  value:
+                    - id: 7
+                      nombre: Producto M4 de ejemplo
+                      precio: 1500.5
+                      stock: 5
+                    - id: 8
+                      nombre: Producto M4 sin stock
+                      precio: 2500
+                      stock: 0
+                sinResultados:
+                  value: []
+        '400':
+          description: cooperativaId o pagina inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorCatalogo'
+              examples:
+                cooperativaInvalida:
+                  value: {error: cooperativaId inválido}
+                paginaInvalida:
+                  value: {error: pagina inválida}
+        '404':
+          description: Cooperativa inexistente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorCatalogo'
+              example: {error: Cooperativa no encontrada}
+        '500':
+          description: Error inesperado de servidor o base de datos, sin detalles internos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorCatalogo'
+              example: {error: Error interno del servidor}
+  /pedidos:
+    post:
+      tags: [Pedidos]
+      operationId: registrarPedido
+      summary: Crear un pedido pendiente de una única cooperativa
+      description: >-
+        Orden real: autenticación, autorización del rol consumidor, tipo y cuerpo
+        JSON, existencia de cooperativa/productos, reglas de negocio. Los precios
+        y la identidad no se aceptan del cuerpo: se toman de PostgreSQL y del
+        sub verificado, respectivamente. El usuario debe existir y estar habilitado;
+        su rol se consulta en la base, no se confía a claims del cliente.
+        Cooperativa y productos deben estar activos y cada producto pertenecer a
+        cooperativa_id. Cantidades positivas no superiores al stock consultado.
+        Los producto_id duplicados se rechazan con 400, sin sumar cantidades.
+        Crea cabecera y detalles atómicamente con un mismo cliente y una transacción
+        REPEATABLE READ; un fallo revierte las escrituras. Conserva precios unitarios
+        históricos, calcula el total en centavos bigint y publica importes numéricos.
+        No reserva ni modifica stock. No hay cabecera Location ni endpoint GET de
+        pedidos implementado. Los IDs y fechas de los ejemplos son ilustrativos.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        description: >-
+          Solo application/json sin compresión; máximo 16 KiB (16384 bytes),
+          entre 1 y 100 ítems. Se rechazan campos adicionales tanto en la raíz
+          como en cada ítem, incluidos consumidor_id, rol, precio, precio_unitario,
+          total, descuento y estado. IDs/cantidades son números enteros, no strings.
+          El límite de bytes y la unicidad por producto_id se comprueban en el
+          servidor; no se expresan como maxLength de un objeto o uniqueItems.
+        x-max-body-bytes: 16384
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NuevoPedido'
+            example:
+              cooperativa_id: 1
+              items:
+                - producto_id: 7
+                  cantidad: 2
+      responses:
+        '201':
+          description: Pedido y detalles persistidos, sin descontar ni reservar stock
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pedido'
+              example:
+                id: 1
+                consumidor_id: 1
+                cooperativa_id: 1
+                estado: pendiente
+                total: 3001
+                fecha_creacion: '2026-12-04T15:00:00.000Z'
+                fecha_actualizacion: '2026-12-04T15:00:00.000Z'
+                items:
+                  - id: 1
+                    pedido_id: 1
+                    producto_id: 7
+                    cantidad: 2
+                    precio_unitario: 1500.5
+        '400':
+          description: JSON malformado o entrada inválida; se evalúa después de JWT y rol
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorPedido'
+              examples:
+                camposInvalidos:
+                  value:
+                    error:
+                      codigo: VALIDACION_ENTRADA
+                      mensaje: Se requieren únicamente cooperativa_id e items
+                sinItems:
+                  value:
+                    error:
+                      codigo: VALIDACION_ENTRADA
+                      mensaje: El pedido debe contener entre 1 y 100 ítems
+                productoDuplicado:
+                  value:
+                    error:
+                      codigo: VALIDACION_ENTRADA
+                      mensaje: No se permiten productos duplicados en el pedido
+                jsonMalformado:
+                  value:
+                    error:
+                      codigo: VALIDACION_ENTRADA
+                      mensaje: Cuerpo JSON inválido o no admitido
+        '401':
+          description: JWT ausente, malformado, inválido o vencido; usuario inexistente o deshabilitado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorPedido'
+              example:
+                error:
+                  codigo: NO_AUTENTICADO
+                  mensaje: Token de autenticación ausente o inválido
+        '403':
+          description: Usuario autenticado sin rol consumidor; anterior al análisis del cuerpo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorPedido'
+              example:
+                error:
+                  codigo: NO_AUTORIZADO
+                  mensaje: Solo un consumidor puede crear pedidos
+        '404':
+          description: Cooperativa o algún producto inexistente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorPedido'
+              example:
+                error:
+                  codigo: NO_ENCONTRADO
+                  mensaje: Cooperativa o producto no encontrado
+        '409':
+          description: Stock insuficiente, entidad inactiva, otra cooperativa o total por encima del límite
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorPedido'
+              examples:
+                stockInsuficiente:
+                  value:
+                    error:
+                      codigo: STOCK_INSUFICIENTE
+                      mensaje: Sin stock suficiente
+                cooperativaDistinta:
+                  value:
+                    error:
+                      codigo: COOPERATIVA_DISTINTA
+                      mensaje: El producto pertenece a otra cooperativa
+                cooperativaInactiva:
+                  value:
+                    error:
+                      codigo: ENTIDAD_INACTIVA
+                      mensaje: La cooperativa está inactiva
+                productoInactivo:
+                  value:
+                    error:
+                      codigo: ENTIDAD_INACTIVA
+                      mensaje: El producto está inactivo
+                limiteMonetario:
+                  value:
+                    error:
+                      codigo: LIMITE_MONETARIO
+                      mensaje: El total supera el límite monetario del pedido
+        '413':
+          description: Cuerpo mayor que 16 KiB, después de autenticar y autorizar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorPedido'
+              example:
+                error:
+                  codigo: VALIDACION_ENTRADA
+                  mensaje: Cuerpo JSON inválido o no admitido
+        '415':
+          description: Tipo distinto de application/json, compresión o charset no admitidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorPedido'
+              examples:
+                tipoNoAdmitido:
+                  value:
+                    error:
+                      codigo: FORMATO_NO_ADMITIDO
+                      mensaje: Se requiere application/json
+                codificacionNoAdmitida:
+                  value:
+                    error:
+                      codigo: VALIDACION_ENTRADA
+                      mensaje: Cuerpo JSON inválido o no admitido
+        '500':
+          description: Error inesperado de servidor, persistencia o configuración JWT; mensaje genérico
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorPedido'
+              example:
+                error:
+                  codigo: ERROR_INTERNO
+                  mensaje: Error interno del servidor
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        Authorization Bearer con JWT HS256. Firma, issuer y audience deben coincidir
+        con JWT_CLAVE_BASE64, JWT_EMISOR y JWT_AUDIENCIA del servidor. Se exigen sub,
+        iat y exp; sub representa un ID positivo en formato decimal sin ceros
+        iniciales y no mayor que 2147483647. Rol consumidor y habilitación desde BD.
+        No hay login, registro o endpoint emisor incluido en esta API.
+  schemas:
+    Identificador:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 2147483647
+    Cantidad:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 2147483647
+    Precio:
+      type: number
+      minimum: 0
+      maximum: 9999999999.99
+      description: Importe ARS, hasta dos decimales; numeric(12,2) en el esquema y número JSON en la API
+    Total:
+      type: number
+      minimum: 0
+      maximum: 999999999999.99
+      description: Importe ARS calculado en centavos bigint, almacenado como numeric(14,2) y publicado como número
+    Producto:
+      type: object
+      additionalProperties: false
+      required: [id, nombre, precio, stock]
+      properties:
+        id:
+          $ref: '#/components/schemas/Identificador'
+        nombre:
+          type: string
+        precio:
+          $ref: '#/components/schemas/Precio'
+        stock:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 2147483647
+    ItemNuevoPedido:
+      type: object
+      additionalProperties: false
+      required: [producto_id, cantidad]
+      properties:
+        producto_id:
+          $ref: '#/components/schemas/Identificador'
+        cantidad:
+          $ref: '#/components/schemas/Cantidad'
+    NuevoPedido:
+      type: object
+      additionalProperties: false
+      required: [cooperativa_id, items]
+      properties:
+        cooperativa_id:
+          $ref: '#/components/schemas/Identificador'
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: Sin producto_id repetidos; restricción de negocio comprobada en el middleware
+          items:
+            $ref: '#/components/schemas/ItemNuevoPedido'
+    DetallePedido:
+      type: object
+      additionalProperties: false
+      required: [id, pedido_id, producto_id, cantidad, precio_unitario]
+      properties:
+        id:
+          $ref: '#/components/schemas/Identificador'
+        pedido_id:
+          $ref: '#/components/schemas/Identificador'
+        producto_id:
+          $ref: '#/components/schemas/Identificador'
+        cantidad:
+          $ref: '#/components/schemas/Cantidad'
+        precio_unitario:
+          $ref: '#/components/schemas/Precio'
+    Pedido:
+      type: object
+      additionalProperties: false
+      required: [id, consumidor_id, cooperativa_id, estado, total, fecha_creacion, fecha_actualizacion, items]
+      properties:
+        id:
+          $ref: '#/components/schemas/Identificador'
+        consumidor_id:
+          $ref: '#/components/schemas/Identificador'
+        cooperativa_id:
+          $ref: '#/components/schemas/Identificador'
+        estado:
+          type: string
+          enum: [pendiente]
+        total:
+          $ref: '#/components/schemas/Total'
+        fecha_creacion:
+          type: string
+          format: date-time
+          description: UTC ISO 8601 con milisegundos, generado con toISOString()
+        fecha_actualizacion:
+          type: string
+          format: date-time
+          description: UTC ISO 8601 con milisegundos, generado con toISOString()
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: Detalles en el orden de los ítems recibidos
+          items:
+            $ref: '#/components/schemas/DetallePedido'
+    ErrorCatalogo:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: string
+    ErrorPedido:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [codigo, mensaje]
+          properties:
+            codigo:
+              type: string
+              enum:
+                - VALIDACION_ENTRADA
+                - NO_AUTENTICADO
+                - NO_AUTORIZADO
+                - NO_ENCONTRADO
+                - ENTIDAD_INACTIVA
+                - COOPERATIVA_DISTINTA
+                - STOCK_INSUFICIENTE
+                - LIMITE_MONETARIO
+                - FORMATO_NO_ADMITIDO
+                - ERROR_INTERNO
+            mensaje:
+              type: string
