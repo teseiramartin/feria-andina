@@ -8,6 +8,11 @@ const pool = new Pool({
   connectionTimeoutMillis: 3000,
 });
 
+// Los errores de clientes inactivos ocurren fuera de las peticiones HTTP.
+pool.on('error', () => {
+  console.error('Error interno en una conexión inactiva de PostgreSQL');
+});
+
 export async function consultar<Fila extends QueryResultRow>(
   texto: string,
   valores: unknown[],
