@@ -1,0 +1,31 @@
+# Changelog
+
+Los cambios relevantes de Feria Andina se documentan en este archivo.
+
+El formato sigue [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) y las versiones siguen [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-04
+
+Primera versión formal del MVP. Consolida lo implementado hasta el módulo 5; el proyecto continúa en desarrollo inicial.
+
+### Added
+
+- Catálogo público por cooperativa mediante GET /productos, con paginación e interfaz que muestra precios, disponibilidad y estados de carga, error y catálogo vacío.
+- Creación transaccional de pedidos pendientes mediante POST /pedidos, con validación de cantidades y stock, precios históricos y cálculos monetarios en centavos, sin reservar ni descontar existencias.
+- Validación de JWT HS256 y autorización de consumidores habilitados, consultando identidad y rol en PostgreSQL.
+- Scripts PostgreSQL para esquema, roles limitados, datos de ejemplo y base de integración independiente con marcador de testing.
+- Tests unitarios de backend y frontend, integración real con PostgreSQL y Supertest, y reportes de cobertura del backend.
+- Especificación OpenAPI de productos y pedidos, comparada con la implementación y validada formalmente.
+- Pipeline de CI para PR hacia main y pushes a main, con Node 22, PostgreSQL 16 descartable y controles de lint, tipos, tests y build.
+- Scripts npm check en ambos proyectos y skills de IA reutilizables, incluida describir-pr para generar borradores de PR sujetos a revisión humana.
+
+### Changed
+
+- Separación de la preparación de líneas y la construcción de la respuesta del pedido en funciones privadas, conservando el contrato y los límites transaccionales.
+
+### Fixed
+
+- Corrección del README para reflejar los comandos existentes, la instalación por proyecto y la configuración mediante variables del proceso, con verificación desde un clon limpio.
+- Manejo controlado de errores de conexiones inactivas del pool PostgreSQL, con registro sanitizado para evitar cierres inesperados del proceso.
