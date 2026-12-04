@@ -1,11 +1,29 @@
 import { enTransaccion } from '../config/basedatos.js';
 import { buscarCooperativaPedido } from '../models/cooperativas.model.js';
-import { buscarProductosPedido } from '../models/productos.model.js';
+import { buscarProductosPedido, type ProductoPedido } from '../models/productos.model.js';
 import { insertarPedido, insertarDetalle } from '../models/pedidos.model.js';
-import type { NuevoPedido, Pedido } from '../types/pedido.js';
+import type { ItemNuevoPedido, NuevoPedido, Pedido } from '../types/pedido.js';
 import { ErrorPedido } from '../utils/errores.js';
 import { aCentavos, aDecimal, aNumero, validarTotal } from '../utils/importes.js';
 import { validarDisponibilidad } from './stock.service.js';
+
+function prepararLineasPedido(
+  items: ItemNuevoPedido[],
+  productos: ProductoPedido[],
+  cooperativaId: number,
+): { item: ItemNuevoPedido; precio: string }[] {
+  const porId = new Map(productos.map((producto) => [producto.id, producto]));
+  return items.map((item) => {
+    const producto = porId.get(item.producto_id);
+    if (!producto) throw new Error('Producto ausente tras verificar existencia');
+    if (producto.cooperativa_id !== cooperativaId) {
+      throw new ErrorPedido(409, 'COOPERATIVA_DISTINTA', 'El producto pertenece a otra cooperativa');
+    }
+    if (!producto.activo) throw new ErrorPedido(409, 'ENTIDAD_INACTIVA', 'El producto está inactivo');
+    validarDisponibilidad(producto.stock, item.cantidad);
+    return { item, precio: producto.precio };
+  });
+}
 
 export async function crearPedido(entrada: NuevoPedido, consumidorId: number): Promise<Pedido> {
   return enTransaccion(async (cliente) => {
@@ -17,17 +35,7 @@ export async function crearPedido(entrada: NuevoPedido, consumidorId: number): P
     if (!cooperativa.activa) {
       throw new ErrorPedido(409, 'ENTIDAD_INACTIVA', 'La cooperativa está inactiva');
     }
-    const porId = new Map(productos.map((producto) => [producto.id, producto]));
-    const lineas = entrada.items.map((item) => {
-      const producto = porId.get(item.producto_id);
-      if (!producto) throw new Error('Producto ausente tras verificar existencia');
-      if (producto.cooperativa_id !== entrada.cooperativa_id) {
-        throw new ErrorPedido(409, 'COOPERATIVA_DISTINTA', 'El producto pertenece a otra cooperativa');
-      }
-      if (!producto.activo) throw new ErrorPedido(409, 'ENTIDAD_INACTIVA', 'El producto está inactivo');
-      validarDisponibilidad(producto.stock, item.cantidad);
-      return { item, precio: producto.precio };
-    });
+    const lineas = prepararLineasPedido(entrada.items, productos, entrada.cooperativa_id);
     const total = lineas.reduce((suma, linea) => suma + aCentavos(linea.precio) * BigInt(linea.item.cantidad), 0n);
     validarTotal(total);
     const pedido = await insertarPedido(cliente, entrada, consumidorId, aDecimal(total));

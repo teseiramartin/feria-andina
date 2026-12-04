@@ -4,7 +4,7 @@
 
 **Primer apartado de M4 verificado: 161/161 tests aprobados, incluidos 22 de integración real con PostgreSQL, y cobertura completa generada.** La preparación de las bases y estas ejecuciones fueron realizadas personalmente por el usuario. El agente inspeccionó las cuatro evidencias y los reportes locales; no repitió la integración ni se conectó a PostgreSQL durante esta actualización.
 
-La implementación utilizó [nuevo-endpoint](../.agents/skills/nuevo-endpoint/SKILL.md). Esta actualización aplica [refactor-seguro](../.agents/skills/refactor-seguro/SKILL.md) solo para el diagnóstico: **ningún refactor fue implementado**. El code review de un PR y la corrección de vulnerabilidades de los pasos siguientes siguen pendientes. Los únicos archivos editados en esta actualización son esta bitácora y el reporte portable de cobertura; no se instalaron dependencias, modificaron bases, leyeron archivos `.env` ni realizaron commits o pushes.
+La implementación utilizó [nuevo-endpoint](../.agents/skills/nuevo-endpoint/SKILL.md). El diagnóstico y el primer refactor utilizan [refactor-seguro](../.agents/skills/refactor-seguro/SKILL.md). **R1 aplicado localmente sobre `feat/modulo-4`, desde `d768c57`; commit del refactor e integración posterior pendientes.** R2, el code review de un PR y la corrección de vulnerabilidades de los pasos siguientes siguen pendientes. En la etapa de R1 solo se editaron el servicio y esta bitácora; no se instalaron dependencias, modificaron bases, leyeron archivos `.env` ni realizaron commits o pushes.
 
 ### Preparación de PostgreSQL realizada por el usuario
 
@@ -70,9 +70,11 @@ El primer chequeo encontró dos errores de tipado en tests nuevos (tipo de confi
 
 Los unitarios de autenticación simulan la búsqueda del usuario. Los tests previos del catálogo simulan el acceso a PostgreSQL. Estos resultados **no se presentan como integración real**. La suite de integración no contiene mocks: ejecuta JWT, middlewares, controlador, servicio, modelos y PostgreSQL.
 
-### Cobertura completa y lectura de caminos pendientes
+### Cobertura completa previa a R1 y lectura de caminos pendientes
 
 Se actualizaron los datos portables desde **`api/coverage/coverage-summary.json`** y las ubicaciones desde **`api/coverage/lcov.info`**, ambos generados por la ejecución del usuario. Las métricas coinciden con la captura:
+
+Este reporte corresponde al código anterior a R1, incluido en el commit inicial `d768c57`. Los porcentajes y números de línea siguientes son históricos: no se regeneró cobertura tras la extracción y no se presentan como resultado posterior al refactor. El reporte portable se conserva sin cambios en la etapa R1.
 
 | Métrica | Cubierto / total | Porcentaje |
 |---|---|---|
@@ -139,9 +141,11 @@ La confirmación se atribuye al usuario; no implica una revisión humana exhaust
 
 ## Refactors
 
-### Alcance y línea base del diagnóstico
+### Alcance y línea base del diagnóstico previo
 
 Se analizó [pedidos.service.ts](../api/src/services/pedidos.service.ts), líneas 10–45, junto con sus modelos de cooperativas/productos/pedidos, el coordinador transaccional, las utilidades monetarias, la regla de stock, los tipos y los tests. Su consumidor directo es `registrarPedido` en `api/src/controllers/pedidos.controller.ts`, líneas 4–6; se expone a través de POST /pedidos. No se encontró otro consumidor de `crearPedido` en `api/src` o `api/tests`.
+
+Las ubicaciones y propuestas de este diagnóstico corresponden a la versión inicial `d768c57`, antes de la extracción. El resultado aplicado se registra en la sección R1 más abajo.
 
 Línea base: 161/161 tests y cobertura completa aportados por el usuario; el agente repitió únicamente los 139 unitarios y el typecheck, aprobados. No se repitió ni se simuló la integración en esta actualización.
 
@@ -184,18 +188,47 @@ Sí alterna entre coordinación de persistencia y detalles de validación por í
 
 | Orden | Cambio propuesto | Archivo previsto | Estado / commit |
 |---|---|---|---|
-| R1 | Extraer preparación y validación de líneas, bloque 20–30 | `api/src/services/pedidos.service.ts` | **Propuesto; no aplicado, sin commit** |
+| R1 | Extraer preparación y validación de líneas, bloque original 20–30 | `api/src/services/pedidos.service.ts` | **Aplicado localmente; hash del commit e integración posterior pendientes** |
 | R2 | Extraer construcción del DTO de cabecera, bloque 39–43 | `api/src/services/pedidos.service.ts` | **Propuesto; no aplicado, sin commit** |
 
 Los bloques son distintos y ninguno necesita al helper del otro. Cada cambio es revisable y reversible por separado; se conserva el archivo, las capas y la firma pública. No se propone cambiar el coordinador transaccional ni paralelizar los INSERT con Promise.all.
 
-Plan pendiente de aprobación: primero completar las caracterizaciones indicadas y fijar esa nueva línea base; luego aplicar **solo R1**, ejecutar unitarios, integración real, tipos, lint y build, revisar el diff; después hacer lo mismo con **solo R2**, manteniendo los tests sin cambios durante cada refactor. La rúbrica exige un commit por refactor: los commits necesitarán autorización explícita y aquí no se realizó ninguno.
+El diagnóstico propuso completar caracterizaciones y luego aplicar R1 y R2 por separado. Posteriormente el usuario autorizó **solo R1**, conservando los tests existentes y reservándose la ejecución de integración. Se siguió ese alcance: no se agregaron caracterizaciones ni se modificaron tests. R2 sigue sin aplicar. La rúbrica exige un commit por refactor: el hash de R1 queda pendiente, sin realizar commits ni pushes.
 
-### Cambios aplicados y verificación de no regresión
+### Cambios del diagnóstico previo
 
-**Solo documentación y reporte**: esta bitácora registra resultados, atribución, evidencia, lectura de cobertura y diagnóstico; `docs/reporte-cobertura-m4.json` ahora deriva del reporte completo del usuario e incluye los caminos sin cubrir. Ningún archivo fuente, test, configuración, dependencia o script SQL fue modificado.
+La etapa de diagnóstico modificó **solo documentación y reporte**: esta bitácora registró resultados, atribución, evidencia, lectura de cobertura y diagnóstico; `docs/reporte-cobertura-m4.json` se actualizó desde el reporte completo del usuario con los caminos sin cubrir. En esa etapa no se modificó código.
 
-No existe todavía un «antes/después del refactor». La línea base unitaria y de tipos fue comprobada por el agente; la base de integración real es la ejecución confirmada del usuario. Tras aprobar y aplicar cada refactor habrá que repetir la suite real antes de declarar preservado el comportamiento de persistencia.
+La base de integración real de ese diagnóstico fue la ejecución confirmada del usuario. La comparación antes/después de R1 y sus limitaciones se registran a continuación.
+
+### R1 aplicado · Extraer prepararLineasPedido
+
+**Alcance y línea base.** Rama verificada: `feat/modulo-4`. Commit inicial: **`d768c57`** (`d768c578ed754a5f09249b5350f29ed8753e8e15`, `feat: implementar pedidos y tests de integracion del modulo 4`). Antes de editar no había cambios en archivos versionados; los elementos locales `docs/cadena.md` y `feria-andina-catalogo/` se conservaron. Los 161 tests, incluidos 22 reales de PostgreSQL, son la línea base ejecutada anteriormente por el usuario, no una ejecución del agente sobre R1.
+
+**Smell seleccionado y justificación.** El bloque de validación/preparación por ítem estaba embebido en la coordinación de la transacción. Extraerlo permite leer `crearPedido` como secuencia de lecturas, comprobaciones globales, preparación de líneas, total y persistencia, sin cambiar reglas ni repartir el servicio entre archivos.
+
+**Cambios realizados.** En `api/src/services/pedidos.service.ts` se agregó la función privada, síncrona y pura `prepararLineasPedido`, sin exportarla. Recibe `ItemNuevoPedido[]`, `ProductoPedido[]` y el ID de la cooperativa; devuelve `{ item: ItemNuevoPedido; precio: string }[]`. Se reutilizaron tipos existentes mediante imports de tipo. La función conserva el Map y el recorrido original de ítems. El bloque anterior se sustituyó por una llamada, después de las comprobaciones de existencia y actividad de la cooperativa y **dentro del mismo callback transaccional**.
+
+Se preservaron, en este orden, la guarda de producto ausente con su mensaje original, la pertenencia a la cooperativa, la actividad del producto y `validarDisponibilidad`. Se conserva el orden de entrada, las referencias a los ítems y el precio leído de la misma instantánea. No se agregan lecturas ni escrituras y no se modifica inventario. El cálculo monetario, los INSERT secuenciales, el DTO de salida y los límites de la transacción permanecen iguales. No se aplicó R2.
+
+**Verificaciones reales del agente.** Se ejecutaron los siguientes comandos dentro de `api`, antes y después de la extracción:
+
+| Verificación | Antes de R1 | Después de R1 |
+|---|---|---|
+| `npm run test:unit` | **139/139**, 8 archivos, **3,73 s** | **139/139**, 8 archivos, **2,27 s** |
+| `npm run typecheck` | Aprobado | Aprobado |
+| `npm run lint` | Aprobado | Aprobado |
+| `npm run build` | No repetido en esta línea base; aprobación previa registrada | Aprobado |
+| Tests existentes | Sin cambios previos | `git diff --exit-code -- api/tests`: sin cambios |
+| Whitespace del diff | Sin cambios versionados previos | `git diff --check`: aprobado |
+
+La variación de duración de los tests no se interpreta como una mejora de rendimiento: se trata de dos ejecuciones distintas de la suite.
+
+**Revisión del diff.** La comparación con `d768c57` confirmó que el cuerpo extraído es idéntico al original salvo la sustitución de referencias por parámetros, la sangría y el retorno directo del map. También se comparó el resto de `crearPedido`: la única sustitución fue el bloque por la llamada al helper. Los cambios de imports son únicamente de tipos. No se encontraron cambios en condiciones, orden, códigos HTTP, mensajes ni operaciones transaccionales. Esta comprobación estática y los unitarios no sustituyen la integración real posterior.
+
+**Pendientes.** Hash del commit del refactor: **pendiente**; no se creó ningún commit. Validación posterior con PostgreSQL: **pendiente de ejecución personal del usuario** mediante la suite completa en el entorno exclusivo de prueba. No se ejecutaron `npm test`, `test:integration` ni cobertura completa durante R1. Hasta esa confirmación no se declara aprobada la integración posterior al refactor ni se actualizan las métricas históricas de cobertura.
+
+Archivos modificados por R1: `api/src/services/pedidos.service.ts` y `docs/bitacora-m4.md`. Sin cambios en tests, configuración, dependencias, scripts SQL o archivos `.env`.
 
 ## Code review
 
