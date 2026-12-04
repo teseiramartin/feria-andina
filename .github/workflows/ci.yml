@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: api
+    env:
+      PRUEBAS_POSTGRES: CONFIRMO_BASE_M4_TEST
+      TEST_PGHOST: 127.0.0.1
+      TEST_PGPORT: '55432'
+      TEST_PGDATABASE: feria_andina_m4_test
+      TEST_PGUSER: feria_andina_m4_pruebas
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: postgres
+          # Clave aleatoria leída por la imagen, sin un secreto literal en el YAML.
+          POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid
+          # Administración por socket como usuario postgres; TCP exige SCRAM.
+          POSTGRES_INITDB_ARGS: --auth-local=peer --auth-host=scram-sha-256
+        ports:
+          - 127.0.0.1:55432:5432
+        options: >-
+          --health-cmd "gosu postgres pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      # Versiones oficiales verificadas el 2026-12-04; SHA inmutable de cada release.
+      - name: Obtener código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preparar Node y caché npm
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.23.2'
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - name: Instalar dependencias del backend
+        run: npm ci
+      - name: Preparar PostgreSQL exclusivo de integración
+        working-directory: .
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          psql_ci() {
+            docker exec --user postgres -i "$POSTGRES_CONTAINER" \
+              psql -X --username=postgres --dbname="$1" \
+              --set=ON_ERROR_STOP=1 --file=-
+          }
+
+          # Autocommit para CREATE DATABASE; reutiliza roles y bases del script.
+          psql_ci template1 < docs/postgresql-m4-preparacion.sql
+          psql_ci "$TEST_PGDATABASE" < docs/postgresql-m4-001.sql
+          psql_ci "$TEST_PGDATABASE" < docs/postgresql-m4-test.sql
+
+          # Solo este rol accede por TCP desde los tests; clave efímera y enmascarada.
+          TEST_PGPASSWORD="$(openssl rand -hex 32)"
+          export TEST_PGPASSWORD
+          printf '::add-mask::%s\n' "$TEST_PGPASSWORD"
+          docker exec --user postgres -i --env TEST_PGPASSWORD "$POSTGRES_CONTAINER" \
+            psql -X --username=postgres --dbname=template1 --set=ON_ERROR_STOP=1 <<'SQL'
+          \getenv clave_pruebas TEST_PGPASSWORD
+          ALTER ROLE feria_andina_m4_pruebas PASSWORD :'clave_pruebas';
+          SQL
+          printf 'TEST_PGPASSWORD=%s\n' "$TEST_PGPASSWORD" >> "$GITHUB_ENV"
+      - name: Lint, tipos, suite completa y build del backend
+        env:
+          NODE_ENV: test
+        run: npm run check
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: web
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preparar Node y caché npm
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.23.2'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Instalar dependencias del frontend
+        run: npm ci
+      - name: Lint, tipos, tests y build del frontend
+        run: npm run check
