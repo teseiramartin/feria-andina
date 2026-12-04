@@ -2,6 +2,22 @@
 
 Especificación funcional, contractual y arquitectónica aprobada para el módulo de pedidos del backend (`/api`), alineada con `AGENTS.md` y `.github/copilot-instructions.md`.
 
+## Incremento M4: decisiones aprobadas que precisan M2
+
+La implementación de M4 comprende únicamente **POST /pedidos**. GET y PATCH siguen siendo diseño pendiente, incluida la confirmación transaccional.
+
+- Las rutas de este documento son las de **Express**. Vite elimina `/api`: el navegador llama a `/api/pedidos` y Express recibe `/pedidos`, igual que el catálogo existente.
+- Antes de crear se valida disponibilidad: cantidad positiva y menor o igual al stock consultado. Stock insuficiente devuelve **409**. No se reserva ni descuenta inventario: **un pedido pendiente no garantiza disponibilidad ni constituye una reserva**. La confirmación futura deberá revalidar y descontar transaccionalmente.
+- El orden específico aprobado para POST es **autenticación (401) → autorización del rol (403) → validación del cuerpo (400/413/415) → existencia (404) → reglas de negocio (409)**. Esta decisión resuelve la discrepancia entre el flujo 3.3 y la precedencia original 4.1; para POST sustituye ese orden original.
+- Se conserva el rechazo **400** de productos duplicados, campos adicionales y campos controlados por el servidor. No se fusionan cantidades.
+- Límites nuevos de M4: **100 ítems**, **16 KiB** de JSON sin compresión y **999.999.999.999,99** de total. El cuerpo debe ser `application/json`; tamaño excesivo devuelve 413 y formato/codificación no admitidos, 415.
+- IDs y cantidades admiten enteros numéricos de 1 a 2.147.483.647. Precios históricos desde PostgreSQL; cálculos mediante centavos `bigint`; persistencia `numeric(12,2)` para precios y `numeric(14,2)` para total. El límite monetario produce 409; la respuesta conserva números JSON.
+- JWT mínimo HS256: firma, emisor, audiencia, expiración y sujeto verificados; usuario habilitado y rol obtenidos desde PostgreSQL. No se implementan login, registro, contraseñas ni pertenencia usuario–cooperativa. No se confía en roles recibidos en el cuerpo o en claims del cliente.
+- POST conserva el formato de error M2 `{ error: { codigo, mensaje } }`. GET /productos conserva su contrato `{ error: string }` y permanece público, sin filtrar stock cero.
+- Bases nuevas independientes `feria_andina_m4` y `feria_andina_m4_test`; M3 no se modifica. Preparación en [postgresql-m4.md](postgresql-m4.md).
+
+El resto del documento conserva el diseño completo de M2. Sus referencias a la creación sin descuento de stock siguen vigentes; donde indiquen validación de inventario únicamente al confirmar, aplica la precisión anterior de M4.
+
 - **Stack previsto**: Node.js, Express, TypeScript en modo estricto (sin `any`) y PostgreSQL.
 - **Arquitectura**: MVC con capa intermedia de servicios (`routes` → `middlewares` → `controllers` → `services` → `models`).
 - **Alcance del MVP**: creación de pedido, consulta de pedido por ID y cambio de estado de pedido.
@@ -74,12 +90,12 @@ Especificación funcional, contractual y arquitectónica aprobada para el módul
 - **Pertenencia usuario–cooperativa**: se verifica consultando la relación correspondiente en la base de datos, sin asumir campos en el JWT que no estén definidos.
 - **Conflictos de negocio**: todas las violaciones a reglas de negocio o estado responden **`409 Conflict`**.
 
-### 2.2 `POST /api/pedidos` — Crear un pedido
+### 2.2 `POST /pedidos` — Crear un pedido
 
 | Aspecto | Especificación |
 | :--- | :--- |
 | **Método HTTP** | `POST` |
-| **Ruta** | `/api/pedidos` |
+| **Ruta** | `/pedidos` |
 | **Autenticación y autorización** | JWT obligatorio · Rol autorizado: `consumidor`. El `consumidor_id` se obtiene del JWT. |
 | **Parámetros de ruta** | Ninguno. |
 | **Body de solicitud** | `cooperativa_id` (entero positivo obligatorio) e `items` (arreglo obligatorio con al menos 1 objeto `{ producto_id, cantidad }`, ambos enteros `> 0`, sin `producto_id` duplicados). Prohibido enviar `consumidor_id`, `precio`, `precio_unitario`, `descuento`, `total` o `estado`. |
@@ -87,7 +103,7 @@ Especificación funcional, contractual y arquitectónica aprobada para el módul
 | **Respuesta exitosa** | `201 Created` con el `Pedido` creado y su lista de `items` (`DetallePedido`). |
 | **Códigos HTTP de error** | `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`, `500 Internal Server Error`. |
 
-**Ejemplo JSON — Solicitud (`POST /api/pedidos`):**
+**Ejemplo JSON — Solicitud (`POST /pedidos`):**
 
 ```json
 {
@@ -135,12 +151,12 @@ Especificación funcional, contractual y arquitectónica aprobada para el módul
 }
 ```
 
-### 2.3 `GET /api/pedidos/:id` — Consultar un pedido por ID
+### 2.3 `GET /pedidos/:id` — Consultar un pedido por ID
 
 | Aspecto | Especificación |
 | :--- | :--- |
 | **Método HTTP** | `GET` |
-| **Ruta** | `/api/pedidos/:id` |
+| **Ruta** | `/pedidos/:id` |
 | **Autenticación y autorización** | JWT obligatorio · Consumidor dueño (`pedido.consumidor_id === usuario.id`) o usuario perteneciente a `pedido.cooperativa_id` verificado en BD. |
 | **Parámetros de ruta** | `id` (obligatorio): entero positivo identificador del pedido. |
 | **Body de solicitud** | Ninguno. |
@@ -177,12 +193,12 @@ Especificación funcional, contractual y arquitectónica aprobada para el módul
 }
 ```
 
-### 2.4 `PATCH /api/pedidos/:id/estado` — Cambiar el estado de un pedido
+### 2.4 `PATCH /pedidos/:id/estado` — Cambiar el estado de un pedido
 
 | Aspecto | Especificación |
 | :--- | :--- |
 | **Método HTTP** | `PATCH` |
-| **Ruta** | `/api/pedidos/:id/estado` |
+| **Ruta** | `/pedidos/:id/estado` |
 | **Autenticación y autorización** | JWT obligatorio · Verificación de pertenencia en BD y de rol habilitado para la transición solicitada. |
 | **Parámetros de ruta** | `id` (obligatorio): entero positivo identificador del pedido. |
 | **Body de solicitud** | `{ "estado": "<estado_destino>" }` únicamente (valor perteneciente al catálogo del MVP, sin campos adicionales). |
@@ -190,7 +206,7 @@ Especificación funcional, contractual y arquitectónica aprobada para el módul
 | **Respuesta exitosa** | `200 OK` con el `Pedido` actualizado. |
 | **Códigos HTTP de error** | `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`, `500 Internal Server Error`. |
 
-**Ejemplo JSON — Solicitud (`PATCH /api/pedidos/105/estado`):**
+**Ejemplo JSON — Solicitud (`PATCH /pedidos/105/estado`):**
 
 ```json
 {
@@ -312,16 +328,16 @@ Toda petición sigue esta precedencia determinística:
 
 | Endpoint | Validaciones de entrada (`400`) | Autenticación y autorización (`401` / `403`) | Existencia (`404`) y reglas de negocio (`409`) | Éxito |
 | :--- | :--- | :--- | :--- | :--- |
-| **`POST /api/pedidos`** | • Body no vacío con `cooperativa_id` e `items`.<br>• `cooperativa_id`, `producto_id` y `cantidad` enteros `> 0`.<br>• `items` no vacío y sin `producto_id` duplicados.<br>• Rechazo de `consumidor_id`, `precio`, `precio_unitario`, `descuento`, `total` y `estado`. | • `401`: sin JWT o JWT inválido/expirado.<br>• `403`: usuario autenticado sin rol `consumidor`. | • `404`: cooperativa o algún producto inexistente.<br>• `409`: cooperativa inactiva, algún producto inactivo o productos de distintas cooperativas. | `201 Created` |
-| **`GET /api/pedidos/:id`** | • Parámetro `:id` entero positivo (`> 0`). | • `401`: sin JWT o JWT inválido/expirado.<br>• `403`: consumidor intentando ver pedido ajeno, o usuario de cooperativa sin pertenencia verificada en BD. | • `404`: pedido inexistente. | `200 OK` |
-| **`PATCH /api/pedidos/:id/estado`** | • Parámetro `:id` entero positivo (`> 0`).<br>• Body con único campo `estado` perteneciente al catálogo (`pendiente`, `confirmado`, `en_preparacion`, `entregado`, `cancelado`), sin campos extra. | • `401`: sin JWT o JWT inválido/expirado.<br>• `403`: usuario sin relación con el pedido; consumidor intentando confirmar/avanzar; cooperativa intentando cancelar un pedido `pendiente`. | • `404`: pedido inexistente.<br>• `409`: estado destino `"pendiente"`; cancelar tras `confirmado`; transición no permitida; cooperativa/producto inactivo o stock insuficiente al confirmar (con rollback). | `200 OK` |
+| **`POST /pedidos`** | • Body no vacío con `cooperativa_id` e `items`.<br>• `cooperativa_id`, `producto_id` y `cantidad` enteros `> 0`.<br>• `items` no vacío y sin `producto_id` duplicados.<br>• Rechazo de `consumidor_id`, `precio`, `precio_unitario`, `descuento`, `total` y `estado`. | • `401`: sin JWT o JWT inválido/expirado.<br>• `403`: usuario autenticado sin rol `consumidor`. | • `404`: cooperativa o algún producto inexistente.<br>• `409`: cooperativa inactiva, algún producto inactivo o productos de distintas cooperativas. | `201 Created` |
+| **`GET /pedidos/:id`** | • Parámetro `:id` entero positivo (`> 0`). | • `401`: sin JWT o JWT inválido/expirado.<br>• `403`: consumidor intentando ver pedido ajeno, o usuario de cooperativa sin pertenencia verificada en BD. | • `404`: pedido inexistente. | `200 OK` |
+| **`PATCH /pedidos/:id/estado`** | • Parámetro `:id` entero positivo (`> 0`).<br>• Body con único campo `estado` perteneciente al catálogo (`pendiente`, `confirmado`, `en_preparacion`, `entregado`, `cancelado`), sin campos extra. | • `401`: sin JWT o JWT inválido/expirado.<br>• `403`: usuario sin relación con el pedido; consumidor intentando confirmar/avanzar; cooperativa intentando cancelar un pedido `pendiente`. | • `404`: pedido inexistente.<br>• `409`: estado destino `"pendiente"`; cancelar tras `confirmado`; transición no permitida; cooperativa/producto inactivo o stock insuficiente al confirmar (con rollback). | `200 OK` |
 
 ### 4.3 Tabla de códigos HTTP
 
 | Código | Uso en la API de Pedidos |
 | :--- | :--- |
-| **`200 OK`** | Consulta exitosa (`GET /api/pedidos/:id`) y cambio de estado exitoso (`PATCH /api/pedidos/:id/estado`). |
-| **`201 Created`** | Creación exitosa de pedido en estado `pendiente` (`POST /api/pedidos`). |
+| **`200 OK`** | Consulta exitosa (`GET /pedidos/:id`) y cambio de estado exitoso (`PATCH /pedidos/:id/estado`). |
+| **`201 Created`** | Creación exitosa de pedido en estado `pendiente` (`POST /pedidos`). |
 | **`400 Bad Request`** | Error sintáctico o de contrato de entrada (IDs inválidos, cantidades inválidas, duplicados, campos prohibidos o desconocidos). |
 | **`401 Unauthorized`** | Token JWT ausente, malformado, inválido o expirado. |
 | **`403 Forbidden`** | Rol no permitido, falta de pertenencia al pedido/cooperativa en BD, consumidor intentando confirmar o cooperativa intentando cancelar. |
@@ -393,7 +409,7 @@ Toda petición sigue esta precedencia determinística:
 
 ### 4.5 Matriz de pruebas recomendada (`api/tests/`)
 
-- **`POST /api/pedidos`**: body vacío/incompleto (`400`), IDs inválidos (`400`), cantidades inválidas (`400`), productos duplicados (`400`), envío de precio o `consumidor_id` desde frontend (`400`), sin token (`401`), rol no consumidor (`403`), cooperativa/producto inexistente (`404`), cooperativa/producto inactivo (`409`), mezcla de cooperativas (`409`), creación exitosa con precio de BD y `consumidor_id` del JWT (`201`).
-- **`GET /api/pedidos/:id`**: ID inválido (`400`), no autenticado (`401`), pedido inexistente (`404`), consumidor consultando pedido ajeno (`403`), usuario de cooperativa sin pertenencia en BD (`403`), consulta exitosa por consumidor dueño o miembro verificado de cooperativa (`200`).
-- **`PATCH /api/pedidos/:id/estado`**: ID o estado inválido (`400`), no autenticado (`401`), pedido inexistente (`404`), usuario ajeno (`403`), destino `"pendiente"` (`409`), cancelación tras confirmación (`409`), transiciones no permitidas (`409`), consumidor intentando confirmar (`403`), cooperativa intentando cancelar en `pendiente` (`403`), stock insuficiente con reversión transaccional (`409`), confirmación exitosa con descuento atómico (`200`), cancelación por consumidor en `pendiente` (`200`).
+- **`POST /pedidos`**: body vacío/incompleto (`400`), IDs inválidos (`400`), cantidades inválidas (`400`), productos duplicados (`400`), envío de precio o `consumidor_id` desde frontend (`400`), sin token (`401`), rol no consumidor (`403`), cooperativa/producto inexistente (`404`), cooperativa/producto inactivo (`409`), mezcla de cooperativas (`409`), creación exitosa con precio de BD y `consumidor_id` del JWT (`201`).
+- **`GET /pedidos/:id`**: ID inválido (`400`), no autenticado (`401`), pedido inexistente (`404`), consumidor consultando pedido ajeno (`403`), usuario de cooperativa sin pertenencia en BD (`403`), consulta exitosa por consumidor dueño o miembro verificado de cooperativa (`200`).
+- **`PATCH /pedidos/:id/estado`**: ID o estado inválido (`400`), no autenticado (`401`), pedido inexistente (`404`), usuario ajeno (`403`), destino `"pendiente"` (`409`), cancelación tras confirmación (`409`), transiciones no permitidas (`409`), consumidor intentando confirmar (`403`), cooperativa intentando cancelar en `pendiente` (`403`), stock insuficiente con reversión transaccional (`409`), confirmación exitosa con descuento atómico (`200`), cancelación por consumidor en `pendiente` (`200`).
 - **Centralización de errores**: excepción simulada en BD responde `500` sin filtrar información sensible.

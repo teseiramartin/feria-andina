@@ -1,8 +1,25 @@
 import { consultar } from '../config/basedatos.js';
+import type { PoolClient } from 'pg';
 import { PRODUCTOS_POR_PAGINA, type ConsultaCatalogo, type Producto } from '../types/producto.js';
 
 interface FilaProducto extends Omit<Producto, 'precio'> {
   precio: string | number;
+}
+
+export interface ProductoPedido {
+  id: number;
+  cooperativa_id: number;
+  activo: boolean;
+  precio: string;
+  stock: number;
+}
+
+export async function buscarProductosPedido(cliente: PoolClient, ids: number[]): Promise<ProductoPedido[]> {
+  const resultado = await cliente.query<ProductoPedido>(
+    `SELECT id, cooperativa_id, activo, precio, stock FROM productos
+     WHERE id = ANY($1::integer[]) ORDER BY id`, [ids],
+  );
+  return resultado.rows;
 }
 
 /** Retorna exclusivamente el DTO del catálogo; no filtra productos sin stock. */

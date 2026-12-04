@@ -4,3 +4,10 @@ export class ErrorHttp extends Error {
     this.name = 'ErrorHttp';
   }
 }
+
+export class ErrorPedido extends ErrorHttp {
+  constructor(estado: number, public readonly codigo: string, mensaje: string) {
+    super(estado, mensaje);
+    this.name = 'ErrorPedido';
+  }
+}
