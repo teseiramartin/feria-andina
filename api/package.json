@@ -11,10 +11,15 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:unit": "vitest run --project unitarios",
+    "test:integration": "vitest run --project integracion",
+    "test:coverage": "vitest run --coverage",
+    "test:coverage:unit": "vitest run --project unitarios --coverage --coverage.reportsDirectory=coverage/unitarios"
   },
   "dependencies": {
     "express": "5.3.0",
+    "jose": "6.2.3",
     "pg": "8.23.1"
   },
   "devDependencies": {
@@ -23,6 +28,7 @@
     "@types/node": "22.20.7",
     "@types/pg": "8.23.1",
     "@types/supertest": "6.0.3",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.16.0",
     "supertest": "7.3.2",
     "typescript": "5.9.3",

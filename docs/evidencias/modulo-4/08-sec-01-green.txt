@@ -1,0 +1,19 @@
+SEC-01 GREEN despues de agregar el listener del pool
+Comando: npm run test:unit -- tests/basedatos.test.ts --reporter=verbose
+SHA256 del test: AFEAFF5C039D7EF4A0212ABB1795D4625C10B48B6341538ACE02D079601F97B0
+
+
+> feria-andina-api@0.1.0 test:unit
+> vitest run --project unitarios tests/basedatos.test.ts --reporter=verbose
+
+
+ RUN  v5.1.2 D:/curso_alkemy/api
+
+ ✓ |unitarios| tests/basedatos.test.ts > SEC-01: errores del pool fuera de una petición HTTP > maneja el evento error sin propagarlo ni registrar detalles del driver 11ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  13:57:19
+   Duration  1.32s (import 59%, transform 30%, worker 6%, tests 4%)
+
+EXIT_CODE=0

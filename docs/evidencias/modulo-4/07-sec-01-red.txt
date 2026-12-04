@@ -1,0 +1,42 @@
+SEC-01 RED antes de modificar basedatos.ts
+Comando: npm run test:unit -- tests/basedatos.test.ts --reporter=verbose
+SHA256 del test: AFEAFF5C039D7EF4A0212ABB1795D4625C10B48B6341538ACE02D079601F97B0
+
+
+> feria-andina-api@0.1.0 test:unit
+> vitest run --project unitarios tests/basedatos.test.ts --reporter=verbose
+
+
+ RUN  v5.1.2 D:/curso_alkemy/api
+
+ × |unitarios| tests/basedatos.test.ts > SEC-01: errores del pool fuera de una petición HTTP > maneja el evento error sin propagarlo ni registrar detalles del driver 15ms
+   → expected [Function] to not throw an error but 'Error: Detalle sintético del driver q…' was thrown
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unitarios| tests/basedatos.test.ts > SEC-01: errores del pool fuera de una petición HTTP > maneja el evento error sin propagarlo ni registrar detalles del driver
+AssertionError: expected [Function] to not throw an error but 'Error: Detalle sintético del driver q…' was thrown
+
+- Expected:
+undefined
+
++ Received:
+"Error: Detalle sintético del driver que no debe registrarse"
+
+ ❯ tests/basedatos.test.ts:33:58
+     31|
+     32|     expect(pool.totalCount).toBe(0);
+     33|     expect(() => pool.emit('error', errorSintetico)).not.toThrow();
+       |                                                          ^
+     34|     expect(registro.mock.calls).toEqual([
+     35|       ['Error interno en una conexión inactiva de PostgreSQL'],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  13:56:47
+   Duration  668ms (import 56%, transform 32%, tests 7%, worker 5%)
+
+EXIT_CODE=1

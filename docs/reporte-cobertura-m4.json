@@ -1,0 +1,839 @@
+{
+  "fecha_local": "2026-12-04",
+  "zona_horaria": "America/Argentina/Buenos_Aires",
+  "alcance": "FINAL COMPLETO: 144 unitarios + 22 de integración real con PostgreSQL, tras R1, R2 y SEC-01",
+  "procedencia": "Ejecución personal del usuario. Agente inspeccionó archivos reales de api/coverage y captura 09, sin ejecutar PostgreSQL ni regenerar cobertura.",
+  "comando_configurado_para_cobertura": "npm run test:coverage",
+  "base_commit": "02d0c2c40a172792546f17d7267c3f34ec7273c2",
+  "estado_codigo": "R1 y R2 en commits separados; fix SEC-01 y test presentes en working tree, pendientes del último commit.",
+  "tests_aprobados": 166,
+  "archivos_tests_aprobados": 11,
+  "tests_unitarios_aprobados": 144,
+  "tests_integracion_real_aprobados": 22,
+  "duracion_con_cobertura_informada_usuario_segundos": 7.65,
+  "integracion_real": "APROBADA por ejecución del usuario; no simulada",
+  "verificaciones_agente_en_este_cierre": {
+    "cobertura": "Datos inspeccionados, no regenerados",
+    "integracion_real": "No reejecutada",
+    "codigo_y_tests": "Sin cambios"
+  },
+  "fuentes": [
+    {
+      "archivo": "api/coverage/coverage-summary.json",
+      "sha256": "2948fdd654252dcb5eea7f3cbb39765ef47f3292fc7e04786f120b54b8f82e9c"
+    },
+    {
+      "archivo": "api/coverage/lcov.info",
+      "sha256": "9db1c684ebefc74ca1394127315fc5a3f04f7303c2996758900c46d0964eeb93"
+    }
+  ],
+  "evidencias": [
+    "docs/evidencias/modulo-4/01-tests-unitarios.png",
+    "docs/evidencias/modulo-4/02-postgresql-prueba.png",
+    "docs/evidencias/modulo-4/03-tests-integracion.png",
+    "docs/evidencias/modulo-4/04-cobertura.png",
+    "docs/evidencias/modulo-4/05-refactor-1.png",
+    "docs/evidencias/modulo-4/06-refactor-2.png",
+    "docs/evidencias/modulo-4/07-sec-01-red.txt",
+    "docs/evidencias/modulo-4/08-sec-01-green.txt",
+    "docs/evidencias/modulo-4/09-cobertura-final.png"
+  ],
+  "cobertura": {
+    "total": {
+      "lines": {
+        "total": 211,
+        "covered": 206,
+        "skipped": 0,
+        "pct": 97.63
+      },
+      "statements": {
+        "total": 226,
+        "covered": 218,
+        "skipped": 0,
+        "pct": 96.46
+      },
+      "functions": {
+        "total": 51,
+        "covered": 50,
+        "skipped": 0,
+        "pct": 98.03
+      },
+      "branches": {
+        "total": 142,
+        "covered": 137,
+        "skipped": 0,
+        "pct": 96.47
+      },
+      "branchesTrue": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/app.ts": {
+      "lines": {
+        "total": 6,
+        "covered": 6,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 6,
+        "covered": 6,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/server.ts": {
+      "lines": {
+        "total": 4,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 0
+      },
+      "functions": {
+        "total": 1,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 0
+      },
+      "statements": {
+        "total": 4,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 0
+      },
+      "branches": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/config/autenticacion.ts": {
+      "lines": {
+        "total": 9,
+        "covered": 9,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 1,
+        "covered": 1,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 9,
+        "covered": 9,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 9,
+        "covered": 9,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/config/basedatos.ts": {
+      "lines": {
+        "total": 18,
+        "covered": 17,
+        "skipped": 0,
+        "pct": 94.44
+      },
+      "functions": {
+        "total": 4,
+        "covered": 4,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 18,
+        "covered": 17,
+        "skipped": 0,
+        "pct": 94.44
+      },
+      "branches": {
+        "total": 2,
+        "covered": 2,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/config/entorno.ts": {
+      "lines": {
+        "total": 8,
+        "covered": 8,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 2,
+        "covered": 2,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 9,
+        "covered": 9,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 10,
+        "covered": 9,
+        "skipped": 0,
+        "pct": 90
+      }
+    },
+    "api/src/controllers/pedidos.controller.ts": {
+      "lines": {
+        "total": 3,
+        "covered": 3,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 1,
+        "covered": 1,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 3,
+        "covered": 3,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/controllers/productos.controller.ts": {
+      "lines": {
+        "total": 2,
+        "covered": 2,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 1,
+        "covered": 1,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 2,
+        "covered": 2,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/middlewares/autenticacion.middleware.ts": {
+      "lines": {
+        "total": 17,
+        "covered": 17,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 2,
+        "covered": 2,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 20,
+        "covered": 20,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 12,
+        "covered": 12,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/middlewares/autorizacion.middleware.ts": {
+      "lines": {
+        "total": 4,
+        "covered": 4,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 1,
+        "covered": 1,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 4,
+        "covered": 4,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 2,
+        "covered": 2,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/middlewares/error.middleware.ts": {
+      "lines": {
+        "total": 18,
+        "covered": 18,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 1,
+        "covered": 1,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 18,
+        "covered": 18,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 25,
+        "covered": 24,
+        "skipped": 0,
+        "pct": 96
+      }
+    },
+    "api/src/middlewares/validacionCatalogo.middleware.ts": {
+      "lines": {
+        "total": 11,
+        "covered": 11,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 2,
+        "covered": 2,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 11,
+        "covered": 11,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 11,
+        "covered": 11,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/middlewares/validacionPedido.middleware.ts": {
+      "lines": {
+        "total": 28,
+        "covered": 28,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 9,
+        "covered": 9,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 30,
+        "covered": 30,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 28,
+        "covered": 28,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/models/cooperativas.model.ts": {
+      "lines": {
+        "total": 4,
+        "covered": 4,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 2,
+        "covered": 2,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 4,
+        "covered": 4,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/models/pedidos.model.ts": {
+      "lines": {
+        "total": 8,
+        "covered": 8,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 2,
+        "covered": 2,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 10,
+        "covered": 8,
+        "skipped": 0,
+        "pct": 80
+      },
+      "branches": {
+        "total": 4,
+        "covered": 2,
+        "skipped": 0,
+        "pct": 50
+      }
+    },
+    "api/src/models/productos.model.ts": {
+      "lines": {
+        "total": 8,
+        "covered": 8,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 3,
+        "covered": 3,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 8,
+        "covered": 8,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 4,
+        "covered": 4,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/models/usuarios.model.ts": {
+      "lines": {
+        "total": 2,
+        "covered": 2,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 1,
+        "covered": 1,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 2,
+        "covered": 2,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/routes/pedidos.routes.ts": {
+      "lines": {
+        "total": 3,
+        "covered": 3,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 1,
+        "covered": 1,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 4,
+        "covered": 4,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/routes/productos.routes.ts": {
+      "lines": {
+        "total": 2,
+        "covered": 2,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 2,
+        "covered": 2,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/services/pedidos.service.ts": {
+      "lines": {
+        "total": 26,
+        "covered": 26,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 8,
+        "covered": 8,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 31,
+        "covered": 30,
+        "skipped": 0,
+        "pct": 96.77
+      },
+      "branches": {
+        "total": 12,
+        "covered": 11,
+        "skipped": 0,
+        "pct": 91.66
+      }
+    },
+    "api/src/services/productos.service.ts": {
+      "lines": {
+        "total": 3,
+        "covered": 3,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 1,
+        "covered": 1,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 3,
+        "covered": 3,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 2,
+        "covered": 2,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/services/stock.service.ts": {
+      "lines": {
+        "total": 8,
+        "covered": 8,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 2,
+        "covered": 2,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 8,
+        "covered": 8,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 13,
+        "covered": 13,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/types/autenticacion.ts": {
+      "lines": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 0
+      },
+      "functions": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 0
+      },
+      "statements": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 0
+      },
+      "branches": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 0
+      }
+    },
+    "api/src/types/pedido.ts": {
+      "lines": {
+        "total": 3,
+        "covered": 3,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 3,
+        "covered": 3,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/types/producto.ts": {
+      "lines": {
+        "total": 1,
+        "covered": 1,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 1,
+        "covered": 1,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/utils/errores.ts": {
+      "lines": {
+        "total": 6,
+        "covered": 6,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 2,
+        "covered": 2,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 6,
+        "covered": 6,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "api/src/utils/importes.ts": {
+      "lines": {
+        "total": 9,
+        "covered": 9,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 4,
+        "covered": 4,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 10,
+        "covered": 10,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 8,
+        "covered": 8,
+        "skipped": 0,
+        "pct": 100
+      }
+    }
+  },
+  "caminos_sin_cubrir": [
+    {
+      "archivo": "api/src/server.ts",
+      "lineas_no_ejecutadas": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "ramas_no_ejecutadas": [],
+      "funciones_no_ejecutadas": [
+        "(anonymous_0)"
+      ],
+      "explicacion": "Supertest importa app sin ejecutar validación, listen ni callback de arranque de producción."
+    },
+    {
+      "archivo": "api/src/config/basedatos.ts",
+      "lineas_no_ejecutadas": [
+        41
+      ],
+      "ramas_no_ejecutadas": [],
+      "funciones_no_ejecutadas": [],
+      "explicacion": "No se provocó una falla adicional del driver durante ROLLBACK. El test SEC-01 sí recorre el listener del pool."
+    },
+    {
+      "archivo": "api/src/config/entorno.ts",
+      "lineas_no_ejecutadas": [],
+      "ramas_no_ejecutadas": [
+        {
+          "linea": 13,
+          "bloque": 3,
+          "rama": 1,
+          "ejecuciones": "0"
+        }
+      ],
+      "funciones_no_ejecutadas": [],
+      "explicacion": "No se llamó validarBaseDatos con PGDATABASE válido: la integración importa app, no server."
+    },
+    {
+      "archivo": "api/src/middlewares/error.middleware.ts",
+      "lineas_no_ejecutadas": [],
+      "ramas_no_ejecutadas": [
+        {
+          "linea": 18,
+          "bloque": 7,
+          "rama": 0,
+          "ejecuciones": "0"
+        }
+      ],
+      "funciones_no_ejecutadas": [],
+      "explicacion": "No se recorrió el 415 del parser por codificación o charset no admitidos; text/plain se rechaza en otro middleware."
+    },
+    {
+      "archivo": "api/src/models/pedidos.model.ts",
+      "lineas_no_ejecutadas": [],
+      "ramas_no_ejecutadas": [
+        {
+          "linea": 28,
+          "bloque": 0,
+          "rama": 0,
+          "ejecuciones": "0"
+        },
+        {
+          "linea": 40,
+          "bloque": 1,
+          "rama": 0,
+          "ejecuciones": "0"
+        }
+      ],
+      "funciones_no_ejecutadas": [],
+      "explicacion": "Guardas de INSERT RETURNING sin filas. Los INSERT exitosos devuelven fila y el fallo sintético de prueba lanza excepción."
+    },
+    {
+      "archivo": "api/src/services/pedidos.service.ts",
+      "lineas_no_ejecutadas": [],
+      "ramas_no_ejecutadas": [
+        {
+          "linea": 18,
+          "bloque": 0,
+          "rama": 0,
+          "ejecuciones": "0"
+        }
+      ],
+      "funciones_no_ejecutadas": [],
+      "explicacion": "Guarda de producto ausente del Map en prepararLineasPedido tras validar existencia; invariante no quebrada por entradas válidas."
+    }
+  ],
+  "nota_rollback": "El mensaje Error interno al crear el pedido corresponde al test intencional de rollback, aprobado."
+}
