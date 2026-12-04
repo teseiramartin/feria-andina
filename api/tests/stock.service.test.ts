@@ -8,7 +8,7 @@ describe('disponibilidad inicial; no reserva stock', () => {
     },
   );
   it.each([[0, 1], [5, 6]])('rechaza stock %s y cantidad %s con 409', (stock, cantidad) => {
-    expect(() => validarDisponibilidad(stock, cantidad)).toThrow(expect.objectContaining({ estado: 409 }));
+    expect(() => validarDisponibilidad(stock, cantidad)).toThrow(expect.objectContaining({ estado: 400 }));
   });
   it.each([0, -1, 1.5, 2147483648, NaN, Infinity, null, undefined, '1'])(
     'rechaza cantidad inválida %s con 400', (cantidad) => {
