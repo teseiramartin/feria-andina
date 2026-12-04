@@ -4,7 +4,7 @@
 
 **Primer apartado de M4 verificado: 161/161 tests aprobados, incluidos 22 de integración real con PostgreSQL, y cobertura completa generada.** La preparación de las bases y estas ejecuciones fueron realizadas personalmente por el usuario. El agente inspeccionó las cuatro evidencias y los reportes locales; no repitió la integración ni se conectó a PostgreSQL durante esta actualización.
 
-La implementación utilizó [nuevo-endpoint](../.agents/skills/nuevo-endpoint/SKILL.md). El diagnóstico y el primer refactor utilizan [refactor-seguro](../.agents/skills/refactor-seguro/SKILL.md). **R1 aplicado localmente sobre `feat/modulo-4`, desde `d768c57`; commit del refactor e integración posterior pendientes.** R2, el code review de un PR y la corrección de vulnerabilidades de los pasos siguientes siguen pendientes. En la etapa de R1 solo se editaron el servicio y esta bitácora; no se instalaron dependencias, modificaron bases, leyeron archivos `.env` ni realizaron commits o pushes.
+La implementación utilizó [nuevo-endpoint](../.agents/skills/nuevo-endpoint/SKILL.md). El diagnóstico y los dos refactors utilizan [refactor-seguro](../.agents/skills/refactor-seguro/SKILL.md). **R1 revisado manualmente y validado por el usuario, commit `17563db`. R2 aplicado localmente sobre `feat/modulo-4`, desde ese commit; integración posterior y hash del segundo commit pendientes.** El code review de un PR y la corrección de vulnerabilidades de los pasos siguientes siguen pendientes. En la etapa R2 solo se editaron el servicio, esta bitácora y un nuevo archivo de caracterización unitaria; no se instalaron dependencias, modificaron bases, leyeron archivos `.env` ni realizaron commits o pushes por parte del agente.
 
 ### Preparación de PostgreSQL realizada por el usuario
 
@@ -74,7 +74,7 @@ Los unitarios de autenticación simulan la búsqueda del usuario. Los tests prev
 
 Se actualizaron los datos portables desde **`api/coverage/coverage-summary.json`** y las ubicaciones desde **`api/coverage/lcov.info`**, ambos generados por la ejecución del usuario. Las métricas coinciden con la captura:
 
-Este reporte corresponde al código anterior a R1, incluido en el commit inicial `d768c57`. Los porcentajes y números de línea siguientes son históricos: no se regeneró cobertura tras la extracción y no se presentan como resultado posterior al refactor. El reporte portable se conserva sin cambios en la etapa R1.
+Este reporte corresponde al código anterior a R1, incluido en el commit inicial `d768c57`. Los porcentajes y números de línea siguientes son históricos: no se regeneró cobertura tras R1 o R2 y no se presentan como resultado posterior a los refactors. El reporte portable se conserva sin cambios en ambas etapas.
 
 | Métrica | Cubierto / total | Porcentaje |
 |---|---|---|
@@ -139,6 +139,8 @@ El usuario confirmó la revisión asistida de [pedidos.service.ts](../api/src/se
 
 La confirmación se atribuye al usuario; no implica una revisión humana exhaustiva de todos los archivos ni reemplaza el code review del PR requerido en el tercer paso de M4. Identificar oportunidades de refactor no invalida la decisión de conservar el comportamiento revisado.
 
+Posteriormente el usuario confirmó también la **revisión manual y validación correcta de R1**, registrada junto con el commit `17563db` y la evidencia `05-refactor-1.png` en la sección del primer refactor. R2 aún no cuenta con esa validación posterior.
+
 ## Refactors
 
 ### Alcance y línea base del diagnóstico previo
@@ -188,12 +190,12 @@ Sí alterna entre coordinación de persistencia y detalles de validación por í
 
 | Orden | Cambio propuesto | Archivo previsto | Estado / commit |
 |---|---|---|---|
-| R1 | Extraer preparación y validación de líneas, bloque original 20–30 | `api/src/services/pedidos.service.ts` | **Aplicado localmente; hash del commit e integración posterior pendientes** |
-| R2 | Extraer construcción del DTO de cabecera, bloque 39–43 | `api/src/services/pedidos.service.ts` | **Propuesto; no aplicado, sin commit** |
+| R1 | Extraer preparación y validación de líneas, bloque original 20–30 | `api/src/services/pedidos.service.ts` | **Validado por el usuario; commit `17563db`** |
+| R2 | Extraer construcción del DTO de cabecera, bloque original 39–43 | `api/src/services/pedidos.service.ts` | **Aplicado localmente; integración posterior y hash del commit pendientes** |
 
 Los bloques son distintos y ninguno necesita al helper del otro. Cada cambio es revisable y reversible por separado; se conserva el archivo, las capas y la firma pública. No se propone cambiar el coordinador transaccional ni paralelizar los INSERT con Promise.all.
 
-El diagnóstico propuso completar caracterizaciones y luego aplicar R1 y R2 por separado. Posteriormente el usuario autorizó **solo R1**, conservando los tests existentes y reservándose la ejecución de integración. Se siguió ese alcance: no se agregaron caracterizaciones ni se modificaron tests. R2 sigue sin aplicar. La rúbrica exige un commit por refactor: el hash de R1 queda pendiente, sin realizar commits ni pushes.
+El diagnóstico propuso completar caracterizaciones y luego aplicar R1 y R2 por separado. En la etapa R1 el usuario autorizó solo esa extracción, conservando los tests existentes y reservándose la ejecución de integración. Tras revisarla, ejecutar la integración y realizar el commit `17563db`, autorizó R2 con la caracterización necesaria antes de extraer el DTO. El agente no realizó commits ni pushes; el hash de R2 queda pendiente para conservar un commit separado por refactor según la rúbrica.
 
 ### Cambios del diagnóstico previo
 
@@ -226,9 +228,46 @@ La variación de duración de los tests no se interpreta como una mejora de rend
 
 **Revisión del diff.** La comparación con `d768c57` confirmó que el cuerpo extraído es idéntico al original salvo la sustitución de referencias por parámetros, la sangría y el retorno directo del map. También se comparó el resto de `crearPedido`: la única sustitución fue el bloque por la llamada al helper. Los cambios de imports son únicamente de tipos. No se encontraron cambios en condiciones, orden, códigos HTTP, mensajes ni operaciones transaccionales. Esta comprobación estática y los unitarios no sustituyen la integración real posterior.
 
-**Pendientes.** Hash del commit del refactor: **pendiente**; no se creó ningún commit. Validación posterior con PostgreSQL: **pendiente de ejecución personal del usuario** mediante la suite completa en el entorno exclusivo de prueba. No se ejecutaron `npm test`, `test:integration` ni cobertura completa durante R1. Hasta esa confirmación no se declara aprobada la integración posterior al refactor ni se actualizan las métricas históricas de cobertura.
+**Validación posterior de R1 realizada por el usuario.** El primer refactor fue revisado manualmente y validado correctamente. Resultado: **161/161 tests aprobados**, incluidos **22 de integración real con PostgreSQL**, **9 archivos**, **3,89 s**. Evidencia: [05-refactor-1.png](evidencias/modulo-4/05-refactor-1.png), guardada por el usuario e inspeccionada por el agente. El stderr del caso de rollback sigue siendo intencional. La integración no fue repetida por el agente.
+
+**Commit de R1:** `17563db` (`17563db9a76cd0aeaeecbdd6ab5c972507832f50`, `refactor: extraer preparacion de lineas del pedido`), verificado al iniciar R2. Los pendientes de commit e integración de R1 quedan resueltos por las acciones y la confirmación del usuario; el agente no hizo commits ni pushes. No se informó ni regeneró cobertura posterior a R1.
 
 Archivos modificados por R1: `api/src/services/pedidos.service.ts` y `docs/bitacora-m4.md`. Sin cambios en tests, configuración, dependencias, scripts SQL o archivos `.env`.
+
+### R2 aplicado · Extraer construirRespuestaPedido
+
+**Alcance y línea base.** Rama verificada: `feat/modulo-4`, HEAD `17563db`, sin cambios versionados previos. El consumidor público sigue siendo `registrarPedido`; la firma de `crearPedido` y sus tipos de entrada/salida no cambian. Se analizaron el servicio, los tipos, los modelos, las utilidades monetarias, el coordinador de la transacción y las aserciones de los tests existentes. La base de integración corresponde a la ejecución de R1 realizada por el usuario (161/161, 22 reales); no es un resultado posterior a R2.
+
+**Smell y justificación.** La construcción del DTO de cabecera y las conversiones de total y fechas estaban embebidas al final de la coordinación transaccional. Una función privada y pura deja explícita esa etapa sin cambiar las decisiones de formato, las reglas de negocio ni el momento de ejecución.
+
+**Caracterización agregada antes de modificar el servicio.** El caso 201 de integración existente afirmaba consumidor, cooperativa, estado, total y parte de los detalles, pero no comparaba el DTO completo ni ambas fechas. Se agregó `api/tests/pedidos.service.test.ts` con **cuatro casos unitarios**, sin alterar las expectativas ni el contenido de tests anteriores:
+
+- Igualdad estricta de la respuesta completa: IDs de cabecera/detalles, consumidor, cooperativa, estado, cantidades, total y precios unitarios numéricos, todas las claves y orden de detalles con una entrada 18→12 frente a productos leídos en orden 12→18.
+- Ambas fechas convertidas a ISO UTC, conservando milisegundos y valores distintos; una fecha de entrada usa un offset -03:00 para fijar la normalización.
+- Total y precios unitarios cero conservados como números.
+- Dos casos parametrizados (uno por cada fecha inválida) comprueban que el error de formateo se propague **antes de salir del callback transaccional**.
+
+El primer punto y las fechas se comprueban en un mismo caso; junto con cero y los dos casos parametrizados suman cuatro. El test simula modelos y la ejecución del callback, con un cliente tipado nunca conectado; no ejecuta SQL ni prueba COMMIT/ROLLBACK reales. Tampoco simula `crearPedido` ni la función que se extrae. Así se puede ejecutar la caracterización sobre la implementación original de `17563db` antes de R2, sin tocar bases. El estado de Git confirmó que el servicio seguía intacto al aprobar esa caracterización.
+
+**Cambios realizados.** Se agregó dentro de `api/src/services/pedidos.service.ts` la función privada síncrona `construirRespuestaPedido`. Recibe la cabecera tipada con `Awaited<ReturnType<typeof insertarPedido>>` y los detalles con `DetallePedido[]`, y devuelve `Pedido`. Se reutilizan tipos existentes, sin exportar el tipo privado del modelo ni agregar tipos laxos. El cuerpo del helper conserva literalmente el objeto anterior: spread de `pedido`, conversión `aNumero(pedido.total)`, mismos `items` y `toISOString()` para cada fecha.
+
+El retorno original se sustituyó por `construirRespuestaPedido(pedido, items)` **dentro del callback de `enTransaccion`, después de insertar todos los detalles y antes de que el coordinador pueda ejecutar COMMIT**. La conversión monetaria de cada detalle permanece en el bucle anterior. `prepararLineasPedido` de R1, consultas, INSERT, validaciones, errores y cálculos no se modificaron. No se hicieron otros refactors.
+
+**Verificaciones reales del agente.**
+
+| Etapa | Unitarios | Typecheck | Lint | Build |
+|---|---|---|---|---|
+| HEAD `17563db`, antes de agregar caracterización | **139/139**, 8 archivos, **2,01 s** | Aprobado | No repetido en esa etapa | No repetido en esa etapa |
+| Caracterización agregada, servicio todavía sin modificar | **143/143**, 9 archivos, **3,32 s** | Aprobado | Aprobado | No ejecutado en esa etapa |
+| R2 aplicado, mismos tests y expectativas | **143/143**, 9 archivos, **2,71 s** | Aprobado | Aprobado | Aprobado |
+
+Los tiempos son resultados de ejecuciones distintas y no se interpretan como mejora de rendimiento. Los cuatro casos nuevos pasaron antes y después del refactor. Los 139 tests anteriores se conservaron sin cambios.
+
+**Revisión del diff.** Se comparó con `17563db`: el objeto extraído es idéntico salvo sangría; el resto de `crearPedido` solo sustituye ese objeto por la llamada al helper. El cuerpo de R1 se comparó y sigue intacto. `git diff --check` no encontró errores de whitespace. La nueva caracterización protege campos, tipos de importes, fechas, orden y propagación de errores dentro del callback; sigue sin sustituir la integración real que ejecutará el usuario.
+
+**Archivos de R2:** modificado `api/src/services/pedidos.service.ts`, creado `api/tests/pedidos.service.test.ts` y actualizada esta bitácora. Sin cambios en tests existentes, dependencias, configuración, scripts SQL, bases o archivos `.env`. El reporte portable y la cobertura anterior permanecen históricos, sin regenerar.
+
+**Pendientes.** Resultado de integración posterior a R2: **pendiente de ejecución personal del usuario**. Con cuatro unitarios nuevos, la suite completa debería contener **165 tests en 10 archivos** (143 unitarios + los 22 de integración existentes); es un conteo esperado, **no un resultado comprobado**. No se ejecutaron `npm test`, `test:integration` ni cobertura completa. Hash del segundo commit: **pendiente**; el agente no realizó commits ni pushes.
 
 ## Code review
 

@@ -2,7 +2,7 @@ import { enTransaccion } from '../config/basedatos.js';
 import { buscarCooperativaPedido } from '../models/cooperativas.model.js';
 import { buscarProductosPedido, type ProductoPedido } from '../models/productos.model.js';
 import { insertarPedido, insertarDetalle } from '../models/pedidos.model.js';
-import type { ItemNuevoPedido, NuevoPedido, Pedido } from '../types/pedido.js';
+import type { DetallePedido, ItemNuevoPedido, NuevoPedido, Pedido } from '../types/pedido.js';
 import { ErrorPedido } from '../utils/errores.js';
 import { aCentavos, aDecimal, aNumero, validarTotal } from '../utils/importes.js';
 import { validarDisponibilidad } from './stock.service.js';
@@ -25,6 +25,17 @@ function prepararLineasPedido(
   });
 }
 
+function construirRespuestaPedido(
+  pedido: Awaited<ReturnType<typeof insertarPedido>>,
+  items: DetallePedido[],
+): Pedido {
+  return {
+    ...pedido, total: aNumero(pedido.total), items,
+    fecha_creacion: pedido.fecha_creacion.toISOString(),
+    fecha_actualizacion: pedido.fecha_actualizacion.toISOString(),
+  };
+}
+
 export async function crearPedido(entrada: NuevoPedido, consumidorId: number): Promise<Pedido> {
   return enTransaccion(async (cliente) => {
     const cooperativa = await buscarCooperativaPedido(cliente, entrada.cooperativa_id);
@@ -44,10 +55,6 @@ export async function crearPedido(entrada: NuevoPedido, consumidorId: number): P
       const detalle = await insertarDetalle(cliente, pedido.id, linea.item, linea.precio);
       items.push({ ...detalle, precio_unitario: aNumero(detalle.precio_unitario) });
     }
-    return {
-      ...pedido, total: aNumero(pedido.total), items,
-      fecha_creacion: pedido.fecha_creacion.toISOString(),
-      fecha_actualizacion: pedido.fecha_actualizacion.toISOString(),
-    };
+    return construirRespuestaPedido(pedido, items);
   });
 }
