@@ -5,6 +5,16 @@ export interface Producto {
   stock: number;
 }
 
+export interface ProductoPropio extends Producto {
+  activo: boolean;
+}
+
+export interface DatosProducto {
+  nombre: string;
+  precio: string;
+  stock: number;
+}
+
 export interface ConsultaCatalogo {
   cooperativaId: number;
   pagina: number;

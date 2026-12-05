@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Button, Typography } from '@mui/material';
 import { TarjetaProducto } from '../../components/common/TarjetaProducto';
 import { useAppDispatch } from '../../hooks/useAppDispatch';
 import { useAppSelector } from '../../hooks/useAppSelector';
 import { cargarProductos } from '../../store/slices/catalogoSlice';
-import { PRODUCTOS_POR_PAGINA } from '../../types/producto';
+import { PRODUCTOS_POR_PAGINA, type Producto } from '../../types/producto';
 import estilos from './Catalogo.module.css';
 
 /** Catálogo paginado de una cooperativa; la página es estado local de esta pantalla. */
-export function Catalogo({ cooperativaId }: { cooperativaId: number }) {
+export function Catalogo({ cooperativaId, accionProducto }: {
+  cooperativaId: number;
+  accionProducto?: (producto: Producto) => ReactNode;
+}) {
   const dispatch = useAppDispatch();
   const catalogo = useAppSelector((state) => state.catalogo);
   const [paginacion, setPaginacion] = useState({ cooperativaId, pagina: 1 });
@@ -30,7 +33,10 @@ export function Catalogo({ cooperativaId }: { cooperativaId: number }) {
     <section aria-label="Catálogo de productos">
       {cargando && <Typography role="status">Cargando productos…</Typography>}
       {!cargando && catalogo.estado === 'error' && (
-        <Alert severity="error" role="alert">{catalogo.error}</Alert>
+        <Alert severity="error" role="alert" action={<Button color="inherit"
+          onClick={() => void dispatch(cargarProductos({ cooperativaId, pagina }))}>Reintentar</Button>}>
+          {catalogo.error}
+        </Alert>
       )}
       {listo && catalogo.productos.length === 0 && (
         <Typography role="status">
@@ -40,7 +46,7 @@ export function Catalogo({ cooperativaId }: { cooperativaId: number }) {
       {listo && catalogo.productos.length > 0 && (
         <ul className={estilos.grilla}>
           {catalogo.productos.map((producto) => (
-            <li key={producto.id}><TarjetaProducto producto={producto} /></li>
+            <li key={producto.id}><TarjetaProducto producto={producto} accion={accionProducto?.(producto)} /></li>
           ))}
         </ul>
       )}

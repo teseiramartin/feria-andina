@@ -1,14 +1,15 @@
 import { jwtVerify, errors } from 'jose';
 import { obtenerConfiguracionJwt } from '../config/autenticacion.js';
 import { buscarUsuarioHabilitado } from '../models/usuarios.model.js';
-import { MAXIMO_ENTERO, type ManejadorPedido } from '../types/pedido.js';
+import { MAXIMO_ENTERO } from '../types/pedido.js';
+import type { ManejadorApi } from '../types/autenticacion.js';
 import { ErrorPedido } from '../utils/errores.js';
 
 function noAutenticado(): ErrorPedido {
   return new ErrorPedido(401, 'NO_AUTENTICADO', 'Token de autenticación ausente o inválido');
 }
 
-export const autenticarPedido: ManejadorPedido = async (req, res, next) => {
+export const autenticar: ManejadorApi = async (req, res, next) => {
   const cabecera = req.get('authorization');
   const coincidencia = cabecera?.match(/^Bearer ([^\s]+)$/i);
   if (!coincidencia?.[1]) throw noAutenticado();

@@ -3,22 +3,164 @@ info:
   title: Feria Andina API
   version: 0.1.0
   description: >-
-    Contrato de los endpoints implementados. La versión coincide con api/package.json.
-    El catálogo es público. Crear un pedido requiere un consumidor autenticado;
-    comprueba disponibilidad sin reservar ni descontar stock. Un pedido pendiente
-    no garantiza disponibilidad. No hay login, registro, consulta ni confirmación
-    de pedidos implementados. Archivo estático: Express no sirve Swagger UI.
+    Contrato de Feria Andina. El catálogo es público. La sesión habilita compras
+    o administración de una cooperativa. Crear el borrador no reserva stock.
+    Confirmar descuenta inventario y deja el pedido recibido para la cooperativa.
 servers:
   - url: http://127.0.0.1:3001
     description: Express local, sin prefijo /api
   - url: http://127.0.0.1:5173/api
     description: Proxy de desarrollo de Vite; elimina /api antes de enviar a Express
 tags:
+  - name: Autenticación
+    description: Inicio de sesión para cuentas provisionadas.
+  - name: Cooperativas
+    description: Directorio público de cooperativas activas.
   - name: Productos
     description: Catálogo público paginado de productos por cooperativa.
   - name: Pedidos
-    description: Creación de pedidos pendientes por consumidores autenticados.
+    description: Creación, confirmación y preparación de pedidos.
+  - name: Ventas
+    description: Ventas entregadas de la cooperativa autenticada.
 paths:
+  /auth/login:
+    post:
+      tags: [Autenticación]
+      operationId: iniciarSesionUsuario
+      summary: Iniciar sesión como consumidor o cooperativa
+      description: Normaliza el correo, verifica la contraseña con bcrypt y emite un JWT de una hora. Las cuentas las habilita un administrador.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EntradaLogin'
+      responses:
+        '200':
+          description: Sesión iniciada
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sesion'
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401':
+          description: Credenciales inválidas o cuenta no habilitada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorPedido' }
+        '413': { $ref: '#/components/responses/CuerpoExcesivo' }
+        '415': { $ref: '#/components/responses/FormatoNoAdmitido' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+  /cooperativas:
+    get:
+      tags: [Cooperativas]
+      operationId: listarCooperativas
+      summary: Listar cooperativas públicas activas
+      description: Orden por nombre e ID. Devuelve un arreglo vacío si no hay cooperativas activas.
+      security: []
+      responses:
+        '200':
+          description: Cooperativas activas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CooperativaPublica'
+        '500':
+          description: Error interno
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorCatalogo' }
+  /cooperativa/productos:
+    get:
+      tags: [Productos]
+      operationId: listarProductosDeCooperativa
+      summary: Listar productos propios, incluidos los dados de baja
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Productos de la cooperativa de la sesión
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductoPropio'
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/NoAutorizado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+    post:
+      tags: [Productos]
+      operationId: registrarProducto
+      summary: Dar de alta un producto activo de la cooperativa autenticada
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DatosProducto' }
+      responses:
+        '201':
+          description: Producto creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductoPropio' }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/NoAutorizado' }
+        '413': { $ref: '#/components/responses/CuerpoExcesivo' }
+        '415': { $ref: '#/components/responses/FormatoNoAdmitido' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+  /cooperativa/productos/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Productos]
+      operationId: editarProducto
+      summary: Editar nombre, precio y stock de un producto propio activo
+      description: Enviar en stockEsperado el último stock leído. Ante STOCK_MODIFICADO, refrescar antes de volver a guardar.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EdicionProducto' }
+      responses:
+        '200':
+          description: Producto actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductoPropio' }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/NoAutorizado' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409':
+          description: El stock actual difiere del observado por el cliente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorPedido' }
+        '413': { $ref: '#/components/responses/CuerpoExcesivo' }
+        '415': { $ref: '#/components/responses/FormatoNoAdmitido' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+    delete:
+      tags: [Productos]
+      operationId: eliminarProducto
+      summary: Dar de baja un producto propio activo
+      description: El producto se oculta del catálogo público y permanece en pedidos y ventas históricos.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Baja lógica aplicada }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/NoAutorizado' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
   /productos:
     get:
       tags: [Productos]
@@ -28,9 +170,8 @@ paths:
         Catálogo público, veinte productos por página, orden nombre ASC e id ASC.
         Incluye productos con stock cero. El cuerpo es un arreglo, sin total ni
         metadatos. Cooperativa existente sin productos o página sin resultados:
-        200 con []. Cooperativa inexistente: 404. No aplica el filtro de actividad
-        del flujo de pedidos. Parámetros no documentados no son validados por
-        este middleware; no se promete rechazarlos.
+        200 con []. Solo lista productos activos de cooperativas activas.
+        Una cooperativa inexistente o inactiva devuelve 404.
       security: []
       parameters:
         - name: cooperativaId
@@ -111,6 +252,23 @@ paths:
                 $ref: '#/components/schemas/ErrorCatalogo'
               example: {error: Error interno del servidor}
   /pedidos:
+    get:
+      tags: [Pedidos]
+      operationId: listarPedidosUsuario
+      summary: Listar pedidos propios en orden de creación descendente
+      description: El consumidor ve sus pedidos. La cooperativa activa ve sus recibidos, preparados y entregados.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Cabeceras de pedidos autorizados
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ResumenPedido' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/NoAutorizado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
     post:
       tags: [Pedidos]
       operationId: registrarPedido
@@ -127,8 +285,7 @@ paths:
         Crea cabecera y detalles atómicamente con un mismo cliente y una transacción
         REPEATABLE READ; un fallo revierte las escrituras. Conserva precios unitarios
         históricos, calcula el total en centavos bigint y publica importes numéricos.
-        No reserva ni modifica stock. No hay cabecera Location ni endpoint GET de
-        pedidos implementado. Los IDs y fechas de los ejemplos son ilustrativos.
+        No reserva ni modifica stock. Los IDs y fechas de los ejemplos son ilustrativos.
       security:
         - bearerAuth: []
       requestBody:
@@ -217,7 +374,7 @@ paths:
               example:
                 error:
                   codigo: NO_AUTORIZADO
-                  mensaje: Solo un consumidor puede crear pedidos
+                  mensaje: Se requiere una cuenta de consumidor
         '404':
           description: Cooperativa o algún producto inexistente
           content:
@@ -297,7 +454,148 @@ paths:
                 error:
                   codigo: ERROR_INTERNO
                   mensaje: Error interno del servidor
+  /pedidos/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Pedidos]
+      operationId: consultarPedido
+      summary: Consultar un pedido propio con sus ítems
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/DetallePedido' }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/NoAutorizado' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+  /pedidos/{id}/confirmacion:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Pedidos]
+      operationId: confirmarPedidoComprador
+      summary: Confirmar un pedido pendiente propio como consumidor
+      description: Revalida actividad y stock, descuenta inventario y deja el pedido recibido en una sola transacción. Conserva los precios del borrador. Una segunda confirmación devuelve 409.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/DetallePedido' }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/NoAutorizado' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409':
+          description: Estado, actividad, pertenencia o stock impiden confirmar
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorPedido' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+  /pedidos/{id}/estado:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Pedidos]
+      operationId: actualizarEstadoPedido
+      summary: Avanzar un pedido propio como cooperativa
+      description: Permite recibido a preparado y preparado a entregado. Al entregar se registra fecha_entrega.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [estado]
+              properties:
+                estado: { type: string, enum: [preparado, entregado] }
+      responses:
+        '200': { $ref: '#/components/responses/DetallePedido' }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/NoAutorizado' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409':
+          description: Transición inválida
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorPedido' }
+        '413': { $ref: '#/components/responses/CuerpoExcesivo' }
+        '415': { $ref: '#/components/responses/FormatoNoAdmitido' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+  /cooperativa/ventas:
+    get:
+      tags: [Ventas]
+      operationId: listarVentas
+      summary: Consultar ventas propias por producto y mes de entrega
+      description: Agrupa únicamente entregas con fecha conocida en America/Argentina/Jujuy. Importe en ARS calculado con el precio unitario histórico.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: mes
+          in: query
+          description: Mes opcional en formato AAAA-MM
+          schema: { type: string, pattern: '^[1-9][0-9]{3}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Ventas de la cooperativa activa o un arreglo vacío
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/VentaPorProductoMes' }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/NoAutorizado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
 components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: Identificador entero positivo de la ruta
+      schema: { $ref: '#/components/schemas/Identificador' }
+  responses:
+    EntradaInvalida:
+      description: Identificador, parámetros o cuerpo inválidos
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorPedido' }
+    NoAutenticado:
+      description: JWT ausente, inválido, vencido o usuario deshabilitado
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorPedido' }
+    NoAutorizado:
+      description: Rol incorrecto o cooperativa sin asociación activa
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorPedido' }
+    NoEncontrado:
+      description: Recurso inexistente o fuera del alcance de la cuenta
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorPedido' }
+    CuerpoExcesivo:
+      description: Cuerpo mayor que 16 KiB
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorPedido' }
+    FormatoNoAdmitido:
+      description: Tipo distinto de application/json, compresión o charset no admitidos
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorPedido' }
+    ErrorInterno:
+      description: Error inesperado con mensaje genérico
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorPedido' }
+    DetallePedido:
+      description: Pedido con cabecera y detalles
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/PedidoConsultado' }
   securitySchemes:
     bearerAuth:
       type: http
@@ -307,9 +605,103 @@ components:
         Authorization Bearer con JWT HS256. Firma, issuer y audience deben coincidir
         con JWT_CLAVE_BASE64, JWT_EMISOR y JWT_AUDIENCIA del servidor. Se exigen sub,
         iat y exp; sub representa un ID positivo en formato decimal sin ceros
-        iniciales y no mayor que 2147483647. Rol consumidor y habilitación desde BD.
-        No hay login, registro o endpoint emisor incluido en esta API.
+        iniciales y no mayor que 2147483647. El rol, la habilitación y la relación con
+        la cooperativa activa se consultan cada vez en la base de datos.
   schemas:
+    EntradaLogin:
+      type: object
+      additionalProperties: false
+      required: [correo, contrasena]
+      properties:
+        correo: { type: string, format: email, maxLength: 254 }
+        contrasena:
+          type: string
+          format: password
+          minLength: 1
+          description: Máximo 72 bytes UTF-8.
+    Sesion:
+      type: object
+      required: [token, expires_in, usuario]
+      properties:
+        token: { type: string }
+        expires_in: { type: integer, const: 3600 }
+        usuario:
+          type: object
+          required: [id, rol, cooperativa_id]
+          properties:
+            id: { $ref: '#/components/schemas/Identificador' }
+            rol: { type: string, enum: [consumidor, cooperativa] }
+            cooperativa_id:
+              oneOf:
+                - $ref: '#/components/schemas/Identificador'
+                - type: 'null'
+    CooperativaPublica:
+      type: object
+      required: [id, nombre]
+      properties:
+        id: { $ref: '#/components/schemas/Identificador' }
+        nombre: { type: string }
+    DatosProducto:
+      type: object
+      additionalProperties: false
+      required: [nombre, precio, stock]
+      properties:
+        nombre: { type: string, minLength: 1, maxLength: 120 }
+        precio: { $ref: '#/components/schemas/Precio' }
+        stock: { $ref: '#/components/schemas/Stock' }
+    EdicionProducto:
+      type: object
+      additionalProperties: false
+      required: [nombre, precio, stock, stockEsperado]
+      properties:
+        nombre: { type: string, minLength: 1, maxLength: 120 }
+        precio: { $ref: '#/components/schemas/Precio' }
+        stock: { $ref: '#/components/schemas/Stock' }
+        stockEsperado: { $ref: '#/components/schemas/Stock' }
+    Stock:
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 2147483647
+    ProductoPropio:
+      type: object
+      required: [id, nombre, precio, stock, activo]
+      properties:
+        id: { $ref: '#/components/schemas/Identificador' }
+        nombre: { type: string }
+        precio: { $ref: '#/components/schemas/Precio' }
+        stock: { $ref: '#/components/schemas/Stock' }
+        activo: { type: boolean }
+    ResumenPedido:
+      type: object
+      required: [id, consumidor_id, cooperativa_id, estado, total, fecha_creacion, fecha_actualizacion, fecha_entrega]
+      properties:
+        id: { $ref: '#/components/schemas/Identificador' }
+        consumidor_id: { $ref: '#/components/schemas/Identificador' }
+        cooperativa_id: { $ref: '#/components/schemas/Identificador' }
+        estado: { type: string, enum: [pendiente, recibido, preparado, entregado, cancelado] }
+        total: { $ref: '#/components/schemas/Total' }
+        fecha_creacion: { type: string, format: date-time }
+        fecha_actualizacion: { type: string, format: date-time }
+        fecha_entrega: { type: [string, 'null'], format: date-time }
+    PedidoConsultado:
+      allOf:
+        - $ref: '#/components/schemas/ResumenPedido'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/DetallePedido' }
+    VentaPorProductoMes:
+      type: object
+      required: [mes, producto_id, producto, unidades, importe]
+      properties:
+        mes: { type: string, example: '2026-12' }
+        producto_id: { $ref: '#/components/schemas/Identificador' }
+        producto: { type: string }
+        unidades: { type: string, pattern: '^[0-9]+$', example: '12' }
+        importe: { type: string, pattern: '^[0-9]+[.][0-9]{2}$', example: '12800.50' }
     Identificador:
       type: integer
       format: int32
@@ -439,6 +831,10 @@ components:
                 - NO_AUTENTICADO
                 - NO_AUTORIZADO
                 - NO_ENCONTRADO
+                - CREDENCIALES_INVALIDAS
+                - STOCK_MODIFICADO
+                - TRANSICION_INVALIDA
+                - PEDIDO_VACIO
                 - ENTIDAD_INACTIVA
                 - COOPERATIVA_DISTINTA
                 - STOCK_INSUFICIENTE

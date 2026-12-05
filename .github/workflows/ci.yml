@@ -70,6 +70,7 @@ jobs:
           # Autocommit para CREATE DATABASE; reutiliza roles y bases del script.
           psql_ci template1 < docs/postgresql-m4-preparacion.sql
           psql_ci "$TEST_PGDATABASE" < docs/postgresql-m4-001.sql
+          psql_ci "$TEST_PGDATABASE" < docs/postgresql-m6-002.sql
           psql_ci "$TEST_PGDATABASE" < docs/postgresql-m4-test.sql
 
           # Solo este rol accede por TCP desde los tests; clave efímera y enmascarada.

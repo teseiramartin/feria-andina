@@ -1,18 +1,7 @@
-import { MAXIMO_ENTERO, MAXIMO_ITEMS, type ManejadorPedido, type NuevoPedido } from '../types/pedido.js';
+import type { ManejadorApi } from '../types/autenticacion.js';
+import { MAXIMO_ENTERO, MAXIMO_ITEMS, type EstadoGestion, type ManejadorPedido, type NuevoPedido } from '../types/pedido.js';
 import { validarCantidad } from '../services/stock.service.js';
-import { ErrorPedido } from '../utils/errores.js';
-
-function invalido(mensaje: string): never {
-  throw new ErrorPedido(400, 'VALIDACION_ENTRADA', mensaje);
-}
-
-function objeto(valor: unknown): valor is Record<string, unknown> {
-  return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
-}
-
-function camposExactos(valor: Record<string, unknown>, campos: string[]): boolean {
-  return Object.keys(valor).length === campos.length && campos.every((campo) => Object.hasOwn(valor, campo));
-}
+import { camposExactos, entradaInvalida as invalido, esObjeto as objeto } from './validacion.middleware.js';
 
 function identificador(valor: unknown): number {
   if (typeof valor !== 'number' || !Number.isInteger(valor) || valor < 1 || valor > MAXIMO_ENTERO) {
@@ -43,14 +32,17 @@ export function validarEntradaPedido(valor: unknown): NuevoPedido {
   return { cooperativa_id, items };
 }
 
-export const exigirJsonPedido: ManejadorPedido = (req, _res, next) => {
-  if (!req.is('application/json')) {
-    throw new ErrorPedido(415, 'FORMATO_NO_ADMITIDO', 'Se requiere application/json');
-  }
+export const validarPedido: ManejadorPedido = (req, res, next) => {
+  res.locals.entrada = validarEntradaPedido(req.body);
   next();
 };
 
-export const validarPedido: ManejadorPedido = (req, res, next) => {
-  res.locals.entrada = validarEntradaPedido(req.body);
+export const validarEstadoPedido: ManejadorApi<unknown, { estadoPedido: EstadoGestion }> = (req, res, next) => {
+  const cuerpo = req.body;
+  if (!objeto(cuerpo) || !camposExactos(cuerpo, ['estado'])
+    || (cuerpo.estado !== 'preparado' && cuerpo.estado !== 'entregado')) {
+    invalido('El estado debe ser preparado o entregado');
+  }
+  res.locals.estadoPedido = cuerpo.estado;
   next();
 };

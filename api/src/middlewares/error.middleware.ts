@@ -6,11 +6,11 @@ import { ErrorHttp, ErrorPedido } from '../utils/errores.js';
 export const manejarError: ErrorRequestHandler<
   Record<string, string>, RespuestaError | RespuestaErrorPedido, unknown, Record<string, unknown>
 > = (error: unknown, _req, res, _next) => {
-  if (res.locals.esPedido === true) {
-    if (error instanceof ErrorPedido) {
-      res.status(error.estado).json({ error: { codigo: error.codigo, mensaje: error.message } });
-      return;
-    }
+  if (error instanceof ErrorPedido) {
+    res.status(error.estado).json({ error: { codigo: error.codigo, mensaje: error.message } });
+    return;
+  }
+  if (res.locals.errorEstructurado === true) {
     const tipo = typeof error === 'object' && error !== null && 'type' in error ? error.type : undefined;
     if (tipo === 'entity.parse.failed' || tipo === 'entity.too.large' || tipo === 'encoding.unsupported'
       || tipo === 'charset.unsupported' || tipo === 'request.size.invalid' || tipo === 'request.aborted') {
@@ -19,7 +19,7 @@ export const manejarError: ErrorRequestHandler<
       res.status(estado).json({ error: { codigo: 'VALIDACION_ENTRADA', mensaje: 'Cuerpo JSON inválido o no admitido' } });
       return;
     }
-    console.error('Error interno al crear el pedido');
+    console.error('Error interno al procesar la solicitud');
     res.status(500).json({ error: { codigo: 'ERROR_INTERNO', mensaje: 'Error interno del servidor' } });
     return;
   }

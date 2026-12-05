@@ -6,6 +6,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) y las 
 
 ## [Unreleased]
 
+### Added
+
+- Login con JWT y bcrypt para consumidores y cooperativas, con asociación persistente de cada cuenta operadora.
+- Catálogo activo y gestión de productos, stock y bajas lógicas por cooperativa.
+- Confirmación de pedidos con descuento atómico, bandeja por usuario, preparación y entrega.
+- Ventas por producto y mes de entrega con precio histórico, migración 002 y pruebas de integración del recorrido.
+- Mercado con selector de cooperativas, carrito, login y pantallas privadas conectadas a la API.
+
 ## [0.1.0] - 2026-12-04
 
 Primera versión formal del MVP. Consolida lo implementado hasta el módulo 5; el proyecto continúa en desarrollo inicial.

@@ -33,7 +33,7 @@ export async function verificarDestinoPrueba(cliente: PoolClient): Promise<void>
   const marcador = await cliente.query<{ valido: boolean }>(
     `SELECT EXISTS (SELECT 1 FROM public.entorno_prueba WHERE id = 1 AND marcador = $1)
       AND EXISTS (SELECT 1 FROM public.migraciones WHERE version = $2) AS valido`,
-    ['feria_andina_m4_test_exclusiva', '001'],
+    ['feria_andina_m4_test_exclusiva', '002'],
   );
   if (marcador.rows[0]?.valido !== true) throw new Error('Integración bloqueada: falta marcador o migración');
 }
@@ -58,8 +58,8 @@ export async function cargarDatosPrueba(pool: Pool): Promise<void> {
     await cliente.query('DELETE FROM public.detalle_pedido');
     await cliente.query('DELETE FROM public.pedidos');
     await cliente.query('DELETE FROM public.productos');
-    await cliente.query('DELETE FROM public.cooperativas');
     await cliente.query('DELETE FROM public.usuarios');
+    await cliente.query('DELETE FROM public.cooperativas');
     await cliente.query("INSERT INTO public.usuarios (id, rol) VALUES (1, 'consumidor'), (2, 'cooperativa')");
     await cliente.query("INSERT INTO public.cooperativas (id, nombre) VALUES (1, 'Cooperativa test'), (2, 'Otra test')");
     await cliente.query(`INSERT INTO public.productos (id, cooperativa_id, nombre, precio, stock) VALUES

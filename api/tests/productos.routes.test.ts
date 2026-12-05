@@ -41,11 +41,11 @@ describe('GET /productos', () => {
     const [sql, parametros] = consultaSimulada.mock.calls[1] ?? [];
     expect(parametros).toEqual([4, 20, 20]);
     expect(sql).toMatch(/SELECT id, nombre, precio, stock\s+FROM productos/);
-    expect(sql).toMatch(/WHERE cooperativa_id = \$1/);
+    expect(sql).toMatch(/WHERE cooperativa_id = \$1 AND activo/);
     expect(sql).toMatch(/ORDER BY nombre ASC, id ASC/);
     expect(sql).toMatch(/LIMIT \$2 OFFSET \$3/);
     expect(sql).not.toContain('SELECT *');
-    expect(consultaSimulada.mock.calls[0]?.[0]).toContain('WHERE id = $1');
+    expect(consultaSimulada.mock.calls[0]?.[0]).toContain('WHERE id = $1 AND activa');
   });
 
   it('acepta pagina=1 explícita y devuelve arreglo vacío si la cooperativa existe', async () => {

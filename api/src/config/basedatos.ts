@@ -26,11 +26,16 @@ export async function cerrarBaseDatos(): Promise<void> {
 }
 
 /** Cada operación de la transacción recibe el mismo cliente. No usa pool.query. */
-export async function enTransaccion<T>(operacion: (cliente: PoolClient) => Promise<T>): Promise<T> {
+export async function enTransaccion<T>(
+  operacion: (cliente: PoolClient) => Promise<T>,
+  aislamiento: 'repeatable read' | 'read committed' = 'repeatable read',
+): Promise<T> {
   const cliente = await pool.connect();
   let descartar = false;
   try {
-    await cliente.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    await cliente.query(aislamiento === 'read committed'
+      ? 'BEGIN ISOLATION LEVEL READ COMMITTED'
+      : 'BEGIN ISOLATION LEVEL REPEATABLE READ');
     const resultado = await operacion(cliente);
     await cliente.query('COMMIT');
     return resultado;

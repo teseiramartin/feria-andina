@@ -1,13 +1,108 @@
-import { Container, Typography } from '@mui/material';
-import { Catalogo } from './pages/productos/Catalogo';
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react';
+import { Alert, Button, Container, Stack, Typography } from '@mui/material';
+import { Enlace } from './components/common/Enlace';
+import { useAppDispatch } from './hooks/useAppDispatch';
+import { useAppSelector } from './hooks/useAppSelector';
+import { navegar, useRuta } from './hooks/useRuta';
+import { Ingreso, inicioDeRol } from './pages/auth/Ingreso';
+import { Mercado } from './pages/productos/Mercado';
+import { cerrarSesion, expirarSesion } from './store/slices/sesionSlice';
+import type { Rol } from './types/sesion';
+import estilos from './App.module.css';
 
-/** Pantalla inicial de M3: catálogo de la cooperativa 1, sin carrito ni autenticación. */
-export function App() {
+const ProductosPropios = lazy(() => import('./pages/cooperativas/ProductosPropios')
+  .then((pagina) => ({ default: pagina.ProductosPropios })));
+const Ventas = lazy(() => import('./pages/cooperativas/Ventas').then((pagina) => ({ default: pagina.Ventas })));
+const Pedidos = lazy(() => import('./pages/pedidos/Pedidos').then((pagina) => ({ default: pagina.Pedidos })));
+
+const rutasPrivadas: { ruta: string; etiqueta: string; rol: Rol; pantalla: ReactNode }[] = [
+  { ruta: '/mis-pedidos', etiqueta: 'Mis pedidos', rol: 'consumidor', pantalla: <Pedidos /> },
+  { ruta: '/cooperativa/productos', etiqueta: 'Mis productos', rol: 'cooperativa', pantalla: <ProductosPropios /> },
+  { ruta: '/cooperativa/pedidos', etiqueta: 'Pedidos', rol: 'cooperativa', pantalla: <Pedidos gestionar /> },
+  { ruta: '/cooperativa/ventas', etiqueta: 'Ventas', rol: 'cooperativa', pantalla: <Ventas /> },
+];
+
+function Pantalla({ ruta, rol }: { ruta: string; rol: Rol | undefined }) {
+  if (ruta === '/') return <Mercado />;
+  if (ruta === '/ingresar' && !rol) {
+    const volverAlPedido = new URLSearchParams(window.location.search).get('volver') === 'pedido';
+    return volverAlPedido ? <Ingreso destino="/?pedido=1" rolRequerido="consumidor" /> : <Ingreso />;
+  }
+
+  const privada = rutasPrivadas.find((item) => item.ruta === ruta);
+  if (privada && !rol) return <Ingreso destino={privada.ruta} rolRequerido={privada.rol} />;
+  if (privada && rol === privada.rol) return privada.pantalla;
+
   return (
-    <Container component="main" maxWidth="lg">
-      <Typography component="h1" variant="h3" gutterBottom>Feria Andina</Typography>
-      <Typography component="p" variant="subtitle1" gutterBottom>Catálogo de productos de la cooperativa</Typography>
-      <Catalogo cooperativaId={1} />
+    <Container className={estilos.contenido}>
+      <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
+        <Typography component="h1" variant="h2">
+          {privada ? 'Página reservada' : ruta === '/ingresar' ? 'Tu sesión está activa' : 'Página no encontrada'}
+        </Typography>
+        {privada && <Alert severity="info">Esta sección requiere una cuenta de {privada.rol === 'consumidor'
+          ? 'comprador' : 'cooperativa'}.</Alert>}
+        <Button component={Enlace} href={rol ? inicioDeRol(rol) : '/'} variant="contained">
+          {rol ? 'Ir a mi cuenta' : 'Volver al catálogo'}
+        </Button>
+      </Stack>
     </Container>
+  );
+}
+
+export function App() {
+  const despachar = useAppDispatch();
+  const sesion = useAppSelector((estado) => estado.sesion.actual);
+  const rol = sesion?.usuario.rol;
+  const ruta = useRuta();
+  const anterior = useRef(ruta);
+  const principal = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!sesion) return;
+    const temporizador = window.setTimeout(() => despachar(expirarSesion()), Math.max(0, sesion.venceEn - Date.now()));
+    return () => window.clearTimeout(temporizador);
+  }, [despachar, sesion]);
+
+  useEffect(() => {
+    const nombre = rutasPrivadas.find((item) => item.ruta === ruta)?.etiqueta ?? (ruta === '/ingresar' ? 'Ingresar' : 'Catálogo');
+    document.title = `${nombre} | Feria Andina`;
+    if (anterior.current !== ruta) {
+      anterior.current = ruta;
+      principal.current?.focus();
+    }
+  }, [ruta]);
+
+  function salir() {
+    despachar(cerrarSesion());
+    navegar('/', true);
+  }
+
+  return (
+    <>
+      <a href="#contenido-principal" className={estilos.salto}>Saltar al contenido</a>
+      <header className={estilos.encabezado}>
+        <Container className={estilos.encabezadoInterior}>
+          <Enlace href="/" className={estilos.marca}>Feria Andina</Enlace>
+          <nav className={estilos.navegacion} aria-label="Navegación principal">
+            {rol && <Button component={Enlace} href="/" aria-current={ruta === '/' ? 'page' : undefined}>Catálogo</Button>}
+            {rutasPrivadas.filter((item) => item.rol === rol).map((item) => (
+              <Button key={item.ruta} component={Enlace} href={item.ruta}
+                aria-current={ruta === item.ruta ? 'page' : undefined} variant={ruta === item.ruta ? 'outlined' : 'text'}>
+                {item.etiqueta}
+              </Button>
+            ))}
+            {rol ? <Button onClick={salir} color="secondary">Cerrar sesión</Button>
+              : <Button component={Enlace} href="/ingresar" variant={ruta === '/ingresar' ? 'text' : 'outlined'}>Ingresar</Button>}
+          </nav>
+        </Container>
+      </header>
+      <main id="contenido-principal" ref={principal} tabIndex={-1} className={estilos.principal}>
+        <Suspense fallback={<Container className={estilos.contenido}>
+          <Typography role="status">Cargando página…</Typography>
+        </Container>}>
+          <Pantalla key={ruta} ruta={ruta} rol={rol} />
+        </Suspense>
+      </main>
+    </>
   );
 }

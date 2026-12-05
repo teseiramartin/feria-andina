@@ -1,0 +1,256 @@
+import { randomBytes } from 'node:crypto';
+import { hash } from 'bcryptjs';
+import type { Express } from 'express';
+import type { Pool } from 'pg';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { abrirBasePrueba, cargarDatosPrueba, verificarDestinoPrueba } from './basePrueba.js';
+
+let pool: Pool;
+let app: Express;
+let cerrarAplicacion: (() => Promise<void>) | undefined;
+let contrasenaHash: string;
+const contrasena = randomBytes(18).toString('hex');
+const cuentas = {
+  comprador: { correo: 'comprador@example.test', id: 1, rol: 'consumidor', cooperativa_id: null },
+  cooperativa: { correo: 'feria@example.test', id: 2, rol: 'cooperativa', cooperativa_id: 1 },
+  otraCooperativa: { correo: 'otra@example.test', id: 3, rol: 'cooperativa', cooperativa_id: 2 },
+  otroComprador: { correo: 'otro@example.test', id: 4, rol: 'consumidor', cooperativa_id: null },
+};
+
+beforeAll(async () => {
+  pool = abrirBasePrueba();
+  const cliente = await pool.connect();
+  try { await verificarDestinoPrueba(cliente); } finally { cliente.release(); }
+  process.env.JWT_CLAVE_BASE64 = randomBytes(32).toString('base64');
+  process.env.JWT_EMISOR = 'feria-andina-integracion';
+  process.env.JWT_AUDIENCIA = 'mvp-integracion';
+  contrasenaHash = await hash(contrasena, 4);
+  ({ app } = await import('../src/app.js'));
+  cerrarAplicacion = (await import('../src/config/basedatos.js')).cerrarBaseDatos;
+});
+
+beforeEach(async () => {
+  await cargarDatosPrueba(pool);
+  await pool.query(
+    'UPDATE usuarios SET correo = $1, contrasena_hash = $2 WHERE id = 1',
+    [cuentas.comprador.correo, contrasenaHash],
+  );
+  await pool.query(
+    `UPDATE usuarios SET correo = $1, contrasena_hash = $2, cooperativa_id = 1 WHERE id = 2`,
+    [cuentas.cooperativa.correo, contrasenaHash],
+  );
+  await pool.query(
+    `INSERT INTO usuarios (id, rol, correo, contrasena_hash, cooperativa_id) VALUES
+       (3, 'cooperativa', $1, $3, 2), (4, 'consumidor', $2, $3, NULL)`,
+    [cuentas.otraCooperativa.correo, cuentas.otroComprador.correo, contrasenaHash],
+  );
+});
+
+afterAll(async () => {
+  try { await cerrarAplicacion?.(); } finally { await pool?.end(); }
+});
+
+async function autenticarComo(tipo: keyof typeof cuentas): Promise<string> {
+  const { correo, ...usuario } = cuentas[tipo];
+  const respuesta = await request(app).post('/auth/login').send({ correo, contrasena });
+  expect(respuesta.status).toBe(200);
+  expect(respuesta.body.usuario).toEqual(usuario);
+  return (respuesta.body as { token: string }).token;
+}
+
+function autorizar(solicitud: request.Test, token: string): request.Test {
+  return solicitud.auth(token, { type: 'bearer' });
+}
+
+async function crearBorrador(token: string, cantidad = 1): Promise<number> {
+  const respuesta = await autorizar(request(app).post('/pedidos'), token)
+    .send({ cooperativa_id: 1, items: [{ producto_id: 7, cantidad }] });
+  expect(respuesta.status).toBe(201);
+  expect(respuesta.body.estado).toBe('pendiente');
+  return (respuesta.body as { id: number }).id;
+}
+
+function confirmar(id: number, token: string): request.Test {
+  return autorizar(request(app).post(`/pedidos/${id}/confirmacion`), token);
+}
+
+function cambiarEstado(id: number, estado: string, token: string): request.Test {
+  return autorizar(request(app).patch(`/pedidos/${id}/estado`), token).send({ estado });
+}
+
+async function stockActual(): Promise<number | undefined> {
+  const resultado = await pool.query<{ stock: number }>('SELECT stock FROM productos WHERE id = 7');
+  return resultado.rows[0]?.stock;
+}
+
+describe('RF1–RF5 con PostgreSQL real, sin mocks', () => {
+  it('autentica los dos roles y da el mismo error para contraseña incorrecta, cuenta desconocida y deshabilitada', async () => {
+    await autenticarComo('comprador');
+    await autenticarComo('cooperativa');
+    const incorrecta = await request(app).post('/auth/login')
+      .send({ correo: cuentas.comprador.correo, contrasena: randomBytes(18).toString('hex') });
+    const desconocida = await request(app).post('/auth/login').send({ correo: 'nadie@example.test', contrasena });
+    await pool.query('UPDATE usuarios SET habilitado = false WHERE id = 1');
+    const deshabilitada = await request(app).post('/auth/login').send({ correo: cuentas.comprador.correo, contrasena });
+    expect([incorrecta.status, desconocida.status, deshabilitada.status]).toEqual([401, 401, 401]);
+    expect(incorrecta.body).toEqual(desconocida.body);
+    expect(deshabilitada.body).toEqual(desconocida.body);
+  });
+
+  it('aísla el ABM, protege el stock observado y oculta bajas del catálogo público', async () => {
+    const propia = await autenticarComo('cooperativa');
+    const otra = await autenticarComo('otraCooperativa');
+    const compradora = await autenticarComo('comprador');
+    const datos = { nombre: 'Producto nuevo', precio: 12.35, stock: 2 };
+    const alta = await autorizar(request(app).post('/cooperativa/productos'), propia).send(datos);
+    expect(alta.status).toBe(201);
+    expect(alta.body).toMatchObject({ ...datos, activo: true });
+    const { id } = alta.body as { id: number };
+    const ruta = `/cooperativa/productos/${id}`;
+    const edicion = { ...datos, stock: 1, stockEsperado: 2 };
+
+    expect((await autorizar(request(app).get('/cooperativa/productos'), compradora)).status).toBe(403);
+    expect((await autorizar(request(app).put(ruta), otra).send(edicion)).status).toBe(404);
+    expect((await autorizar(request(app).delete(ruta), otra)).status).toBe(404);
+    expect((await autorizar(request(app).put(ruta), propia).send(edicion)).body).toMatchObject({ stock: 1 });
+    const obsoleto = await autorizar(request(app).put(ruta), propia).send(edicion);
+    expect(obsoleto.status).toBe(409);
+    expect(obsoleto.body.error.codigo).toBe('STOCK_MODIFICADO');
+
+    const publico = () => request(app).get('/productos?cooperativaId=1');
+    expect((await publico()).body).toContainEqual({ id, nombre: datos.nombre, precio: datos.precio, stock: 1 });
+    expect((await autorizar(request(app).delete(ruta), propia)).status).toBe(204);
+    expect((await publico()).body).not.toContainEqual(expect.objectContaining({ id }));
+    const listado = await autorizar(request(app).get('/cooperativa/productos'), propia);
+    expect(listado.body).toContainEqual(expect.objectContaining({ id, activo: false }));
+
+    await pool.query('UPDATE cooperativas SET activa = false WHERE id = 2');
+    expect((await request(app).get('/cooperativas')).body).toEqual([{ id: 1, nombre: 'Cooperativa test' }]);
+    expect((await request(app).get('/productos?cooperativaId=2')).status).toBe(404);
+    expect((await autorizar(request(app).get('/cooperativa/productos'), otra)).status).toBe(403);
+  });
+
+  it('confirma el comprador y la cooperativa propia avanza en orden hasta Entregado', async () => {
+    const comprador = await autenticarComo('comprador');
+    const cooperativa = await autenticarComo('cooperativa');
+    const otraCooperativa = await autenticarComo('otraCooperativa');
+    const otroComprador = await autenticarComo('otroComprador');
+    const id = await crearBorrador(comprador, 5);
+
+    expect(await stockActual()).toBe(5);
+    expect((await autorizar(request(app).get('/pedidos'), cooperativa)).body).toEqual([]);
+    expect((await confirmar(id, otroComprador)).status).toBe(404);
+    expect((await confirmar(id, cooperativa)).status).toBe(403);
+    const recibido = await confirmar(id, comprador);
+    expect(recibido.status).toBe(200);
+    expect(recibido.body).toMatchObject({ estado: 'recibido', fecha_entrega: null, total: 0.5 });
+    expect((await confirmar(id, comprador)).status).toBe(409);
+    expect(await stockActual()).toBe(0);
+
+    expect((await autorizar(request(app).get('/pedidos'), cooperativa)).body)
+      .toEqual([expect.objectContaining({ id, estado: 'recibido' })]);
+    expect((await autorizar(request(app).get('/pedidos'), otraCooperativa)).body).toEqual([]);
+    expect((await autorizar(request(app).get(`/pedidos/${id}`), otraCooperativa)).status).toBe(404);
+    expect((await cambiarEstado(id, 'entregado', cooperativa)).status).toBe(409);
+    expect((await cambiarEstado(id, 'preparado', comprador)).status).toBe(403);
+    expect((await cambiarEstado(id, 'preparado', otraCooperativa)).status).toBe(404);
+    expect((await cambiarEstado(id, 'recibido', cooperativa)).status).toBe(400);
+    expect((await cambiarEstado(id, 'preparado', cooperativa)).body.estado).toBe('preparado');
+    const entregado = await cambiarEstado(id, 'entregado', cooperativa);
+    expect(entregado.status).toBe(200);
+    expect(entregado.body).toMatchObject({ estado: 'entregado', fecha_entrega: expect.any(String) });
+    expect((await cambiarEstado(id, 'entregado', cooperativa)).status).toBe(409);
+    expect((await autorizar(request(app).get(`/pedidos/${id}`), comprador)).body).toEqual(entregado.body);
+  });
+
+  it('solo permite una confirmación concurrente sobre la última unidad', async () => {
+    await pool.query('UPDATE productos SET stock = 1 WHERE id = 7');
+    const comprador = await autenticarComo('comprador');
+    const otroComprador = await autenticarComo('otroComprador');
+    const primero = await crearBorrador(comprador);
+    const segundo = await crearBorrador(otroComprador);
+
+    const resultados = await Promise.all([confirmar(primero, comprador), confirmar(segundo, otroComprador)]);
+    expect(resultados.map((resultado) => resultado.status).sort()).toEqual([200, 409]);
+    expect(resultados.find((resultado) => resultado.status === 409)?.body.error.codigo).toBe('STOCK_INSUFICIENTE');
+    expect(await stockActual()).toBe(0);
+    const persistidos = await pool.query<{ estado: string }>('SELECT estado FROM pedidos ORDER BY estado');
+    expect(persistidos.rows).toEqual([{ estado: 'pendiente' }, { estado: 'recibido' }]);
+  });
+
+  it('solo descuenta stock una vez si el comprador confirma dos veces a la vez', async () => {
+    const comprador = await autenticarComo('comprador');
+    const id = await crearBorrador(comprador);
+    const resultados = await Promise.all([confirmar(id, comprador), confirmar(id, comprador)]);
+    expect(resultados.map((resultado) => resultado.status).sort()).toEqual([200, 409]);
+    expect(resultados.find((resultado) => resultado.status === 409)?.body.error.codigo).toBe('TRANSICION_INVALIDA');
+    expect(await stockActual()).toBe(4);
+  });
+
+  it.each(['confirmado', 'en_preparacion'])('permite preparar el estado histórico %s sin repetir el descuento', async (estado) => {
+    const comprador = await autenticarComo('comprador');
+    const cooperativa = await autenticarComo('cooperativa');
+    const id = await crearBorrador(comprador);
+    expect((await confirmar(id, comprador)).status).toBe(200);
+    await pool.query('UPDATE pedidos SET estado = $2 WHERE id = $1', [id, estado]);
+    expect((await autorizar(request(app).get(`/pedidos/${id}`), cooperativa)).body.estado).toBe('recibido');
+    expect((await cambiarEstado(id, 'preparado', cooperativa)).body.estado).toBe('preparado');
+    expect(await stockActual()).toBe(4);
+  });
+
+  it('revierte el descuento si PostgreSQL rechaza el cambio de estado', async () => {
+    const comprador = await autenticarComo('comprador');
+    const id = await crearBorrador(comprador);
+    await pool.query(`CREATE FUNCTION fallo_confirmacion_m6() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'Fallo intencional de confirmación de prueba'; END $$`);
+    try {
+      await pool.query(`CREATE TRIGGER fallo_confirmacion_m6 BEFORE UPDATE ON pedidos
+        FOR EACH ROW EXECUTE FUNCTION fallo_confirmacion_m6()`);
+      const rechazo = await confirmar(id, comprador);
+      expect(rechazo.status).toBe(500);
+      expect(rechazo.body.error.codigo).toBe('ERROR_INTERNO');
+      expect(await stockActual()).toBe(5);
+      expect((await autorizar(request(app).get(`/pedidos/${id}`), comprador)).body.estado).toBe('pendiente');
+    } finally {
+      await pool.query('DROP TRIGGER IF EXISTS fallo_confirmacion_m6 ON pedidos');
+      await pool.query('DROP FUNCTION fallo_confirmacion_m6()');
+    }
+  });
+
+  it('agrupa por producto y mes local con precio histórico, excluyendo otros estados y cooperativas', async () => {
+    const propia = await autenticarComo('cooperativa');
+    const otra = await autenticarComo('otraCooperativa');
+    const guardar = async (cooperativa: number, producto: number, estado: string, entrega: string | null, precio: string) => {
+      await pool.query(
+        `WITH pedido AS (
+           INSERT INTO pedidos (consumidor_id, cooperativa_id, estado, total, fecha_entrega)
+           VALUES (1, $1, $2, $4::numeric * 2, $3) RETURNING id
+         ) INSERT INTO detalle_pedido (pedido_id, producto_id, cantidad, precio_unitario)
+           SELECT id, $5, 2, $4::numeric FROM pedido`, [cooperativa, estado, entrega, precio, producto],
+      );
+    };
+    await guardar(1, 7, 'entregado', '2026-12-01T02:59:59Z', '1.23');
+    await guardar(1, 7, 'entregado', '2026-12-01T03:00:00Z', '4.56');
+    await guardar(1, 7, 'entregado', '2026-12-30T12:00:00Z', '0.20');
+    await guardar(1, 8, 'entregado', '2026-12-20T12:00:00Z', '5.00');
+    await guardar(1, 7, 'preparado', null, '20.00');
+    await guardar(1, 7, 'cancelado', null, '13.00');
+    await guardar(1, 7, 'entregado', null, '10.00');
+    await guardar(2, 9, 'entregado', '2026-12-15T00:00:00Z', '100.00');
+    await pool.query('UPDATE productos SET precio = 99 WHERE id = 7');
+
+    const ruta = '/cooperativa/ventas';
+    const noviembre = { mes: '2026-11', producto_id: 7, producto: 'Producto test', unidades: '2', importe: '2.46' };
+    const diciembre = [
+      { mes: '2026-12', producto_id: 7, producto: 'Producto test', unidades: '4', importe: '9.52' },
+      { mes: '2026-12', producto_id: 8, producto: 'Segundo test', unidades: '2', importe: '10.00' },
+    ];
+    expect((await autorizar(request(app).get(ruta), propia)).body).toEqual([...diciembre, noviembre]);
+    expect((await autorizar(request(app).get(ruta + '?mes=2026-12'), propia)).body).toEqual(diciembre);
+    expect((await autorizar(request(app).get(ruta + '?mes=2026-11'), otra)).body).toEqual([]);
+    expect((await autorizar(request(app).get(ruta), otra)).body).toEqual([
+      { mes: '2026-12', producto_id: 9, producto: 'Otra cooperativa', unidades: '2', importe: '200.00' },
+    ]);
+  });
+});
