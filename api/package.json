@@ -19,6 +19,7 @@
     "test:coverage:unit": "vitest run --project unitarios --coverage --coverage.reportsDirectory=coverage/unitarios"
   },
   "dependencies": {
+    "bcryptjs": "3.0.3",
     "express": "5.3.0",
     "jose": "6.2.3",
     "pg": "8.23.1"

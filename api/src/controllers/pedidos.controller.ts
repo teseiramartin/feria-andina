@@ -1,7 +1,25 @@
-import { crearPedido } from '../services/pedidos.service.js';
-import type { ManejadorPedido } from '../types/pedido.js';
+import { validarIdRuta } from '../middlewares/validacion.middleware.js';
+import { confirmarPedido, crearPedido, gestionarEstadoPedido, obtenerPedido, obtenerPedidos } from '../services/pedidos.service.js';
+import type { ManejadorApi } from '../types/autenticacion.js';
+import type { EstadoGestion, ManejadorPedido, PedidoConsultado, ResumenPedido } from '../types/pedido.js';
 
 export const registrarPedido: ManejadorPedido = async (_req, res) => {
   const pedido = await crearPedido(res.locals.entrada, res.locals.usuario.id);
   res.status(201).json(pedido);
+};
+
+export const listarPedidosUsuario: ManejadorApi<ResumenPedido[]> = async (_req, res) => {
+  res.json(await obtenerPedidos(res.locals.usuario));
+};
+
+export const consultarPedido: ManejadorApi<PedidoConsultado> = async (req, res) => {
+  res.json(await obtenerPedido(validarIdRuta(req.params.id), res.locals.usuario));
+};
+
+export const confirmarPedidoComprador: ManejadorApi<PedidoConsultado> = async (req, res) => {
+  res.json(await confirmarPedido(validarIdRuta(req.params.id), res.locals.usuario.id));
+};
+
+export const actualizarEstadoPedido: ManejadorApi<PedidoConsultado, { estadoPedido: EstadoGestion }> = async (req, res) => {
+  res.json(await gestionarEstadoPedido(validarIdRuta(req.params.id), res.locals.cooperativaId, res.locals.estadoPedido));
 };

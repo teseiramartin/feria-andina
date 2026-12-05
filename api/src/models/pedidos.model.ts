@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
-import type { ItemNuevoPedido, NuevoPedido } from '../types/pedido.js';
+import { consultar } from '../config/basedatos.js';
+import type { AlcancePedido, EstadoPedido, ItemNuevoPedido, NuevoPedido } from '../types/pedido.js';
 
 interface CabeceraPedido {
   id: number;
@@ -15,6 +16,59 @@ export interface DetallePersistido extends ItemNuevoPedido {
   id: number;
   pedido_id: number;
   precio_unitario: string;
+}
+
+export interface CabeceraPersistida extends Omit<CabeceraPedido, 'estado'> {
+  estado: EstadoPedido | 'confirmado' | 'en_preparacion';
+  fecha_entrega: Date | null;
+}
+
+const columnasCabecera = 'id, consumidor_id, cooperativa_id, estado, total, fecha_creacion, fecha_actualizacion, fecha_entrega';
+// El comprador ve sus borradores. La cooperativa recibe únicamente pedidos ya confirmados.
+const filtroPorAlcance = `(($1::integer IS NOT NULL AND consumidor_id = $1)
+  OR ($2::integer IS NOT NULL AND cooperativa_id = $2
+      AND estado IN ('confirmado', 'en_preparacion', 'recibido', 'preparado', 'entregado')))`;
+
+function valoresAlcance(alcance: AlcancePedido): [number | null, number | null] {
+  return alcance.rol === 'consumidor' ? [alcance.id, null] : [null, alcance.id];
+}
+
+export function listarCabecerasPedido(alcance: AlcancePedido): Promise<CabeceraPersistida[]> {
+  return consultar<CabeceraPersistida>(
+    `SELECT ${columnasCabecera} FROM pedidos WHERE ${filtroPorAlcance} ORDER BY fecha_creacion DESC, id DESC`,
+    valoresAlcance(alcance),
+  );
+}
+
+export async function buscarCabeceraPedido(
+  cliente: PoolClient, id: number, alcance: AlcancePedido, bloquear = false,
+): Promise<CabeceraPersistida | undefined> {
+  const seleccion = `SELECT ${columnasCabecera} FROM pedidos WHERE ${filtroPorAlcance} AND id = $3`;
+  const resultado = await cliente.query<CabeceraPersistida>(
+    bloquear ? seleccion + ' FOR UPDATE' : seleccion, [...valoresAlcance(alcance), id],
+  );
+  return resultado.rows[0];
+}
+
+export async function listarDetallesPedido(cliente: PoolClient, id: number): Promise<DetallePersistido[]> {
+  const resultado = await cliente.query<DetallePersistido>(
+    `SELECT id, pedido_id, producto_id, cantidad, precio_unitario
+     FROM detalle_pedido WHERE pedido_id = $1 ORDER BY id`, [id],
+  );
+  return resultado.rows;
+}
+
+export async function guardarEstadoPedido(
+  cliente: PoolClient, id: number, estado: 'recibido' | 'preparado' | 'entregado',
+): Promise<CabeceraPersistida> {
+  const resultado = await cliente.query<CabeceraPersistida>(
+    `UPDATE pedidos SET estado = $2, fecha_actualizacion = statement_timestamp(),
+       fecha_entrega = CASE WHEN $2 = 'entregado' THEN statement_timestamp() ELSE fecha_entrega END
+     WHERE id = $1 RETURNING ${columnasCabecera}`, [id, estado],
+  );
+  const cabecera = resultado.rows[0];
+  if (!cabecera) throw new Error('No se pudo guardar el estado del pedido');
+  return cabecera;
 }
 
 export async function insertarPedido(cliente: PoolClient, entrada: NuevoPedido, consumidorId: number, total: string) {

@@ -1,8 +1,15 @@
 import { enTransaccion } from '../config/basedatos.js';
 import { buscarCooperativaPedido } from '../models/cooperativas.model.js';
-import { buscarProductosPedido, type ProductoPedido } from '../models/productos.model.js';
-import { insertarPedido, insertarDetalle } from '../models/pedidos.model.js';
-import type { DetallePedido, ItemNuevoPedido, NuevoPedido, Pedido } from '../types/pedido.js';
+import { buscarProductosPedido, descontarStock, type ProductoPedido } from '../models/productos.model.js';
+import {
+  buscarCabeceraPedido, guardarEstadoPedido, insertarPedido, insertarDetalle, listarCabecerasPedido,
+  listarDetallesPedido, type CabeceraPersistida, type DetallePersistido,
+} from '../models/pedidos.model.js';
+import type { UsuarioAutenticado } from '../types/autenticacion.js';
+import type {
+  AlcancePedido, DetallePedido, EstadoGestion, EstadoPedido, ItemNuevoPedido, NuevoPedido, Pedido,
+  PedidoConsultado, ResumenPedido,
+} from '../types/pedido.js';
 import { ErrorPedido } from '../utils/errores.js';
 import { aCentavos, aDecimal, aNumero, validarTotal } from '../utils/importes.js';
 import { validarDisponibilidad } from './stock.service.js';
@@ -57,4 +64,90 @@ export async function crearPedido(entrada: NuevoPedido, consumidorId: number): P
     }
     return construirRespuestaPedido(pedido, items);
   });
+}
+
+function alcanceDe(usuario: UsuarioAutenticado): AlcancePedido {
+  if (usuario.rol === 'consumidor') return { rol: 'consumidor', id: usuario.id };
+  if (usuario.cooperativa_id === null) {
+    throw new ErrorPedido(403, 'NO_AUTORIZADO', 'Se requiere una cooperativa activa');
+  }
+  return { rol: 'cooperativa', id: usuario.cooperativa_id };
+}
+
+function estadoVisible(estado: CabeceraPersistida['estado']): EstadoPedido {
+  return estado === 'confirmado' || estado === 'en_preparacion' ? 'recibido' : estado;
+}
+
+function resumirPedido(cabecera: CabeceraPersistida): ResumenPedido {
+  return {
+    ...cabecera,
+    estado: estadoVisible(cabecera.estado),
+    total: aNumero(cabecera.total),
+    fecha_creacion: cabecera.fecha_creacion.toISOString(),
+    fecha_actualizacion: cabecera.fecha_actualizacion.toISOString(),
+    fecha_entrega: cabecera.fecha_entrega?.toISOString() ?? null,
+  };
+}
+
+function detallarPedido(cabecera: CabeceraPersistida, detalles: DetallePersistido[]): PedidoConsultado {
+  return { ...resumirPedido(cabecera), items: detalles.map((detalle) => ({
+    ...detalle, precio_unitario: aNumero(detalle.precio_unitario),
+  })) };
+}
+
+function pedidoNoEncontrado(): ErrorPedido {
+  return new ErrorPedido(404, 'NO_ENCONTRADO', 'Pedido no encontrado');
+}
+
+function transicionInvalida(): ErrorPedido {
+  return new ErrorPedido(409, 'TRANSICION_INVALIDA', 'El estado actual no permite este cambio');
+}
+
+export async function obtenerPedidos(usuario: UsuarioAutenticado): Promise<ResumenPedido[]> {
+  return (await listarCabecerasPedido(alcanceDe(usuario))).map(resumirPedido);
+}
+
+export async function obtenerPedido(id: number, usuario: UsuarioAutenticado): Promise<PedidoConsultado> {
+  const alcance = alcanceDe(usuario);
+  return enTransaccion(async (cliente) => {
+    const pedido = await buscarCabeceraPedido(cliente, id, alcance);
+    if (!pedido) throw pedidoNoEncontrado();
+    return detallarPedido(pedido, await listarDetallesPedido(cliente, id));
+  });
+}
+
+export async function confirmarPedido(id: number, consumidorId: number): Promise<PedidoConsultado> {
+  return enTransaccion(async (cliente) => {
+    const pedido = await buscarCabeceraPedido(cliente, id, { rol: 'consumidor', id: consumidorId }, true);
+    if (!pedido) throw pedidoNoEncontrado();
+    if (pedido.estado !== 'pendiente') throw transicionInvalida();
+
+    const cooperativa = await buscarCooperativaPedido(cliente, pedido.cooperativa_id);
+    if (!cooperativa?.activa) throw new ErrorPedido(409, 'ENTIDAD_INACTIVA', 'La cooperativa está inactiva');
+    const detalles = await listarDetallesPedido(cliente, id);
+    if (detalles.length === 0) throw new ErrorPedido(409, 'PEDIDO_VACIO', 'El pedido no tiene productos');
+    // PostgreSQL bloquea todos los productos por ID antes de validar y descontar.
+    const productos = await buscarProductosPedido(cliente, detalles.map((item) => item.producto_id), true);
+    if (productos.length !== detalles.length) throw new ErrorPedido(404, 'NO_ENCONTRADO', 'Producto no encontrado');
+    prepararLineasPedido(detalles, productos, pedido.cooperativa_id);
+    for (const item of detalles) {
+      if (!(await descontarStock(cliente, pedido.cooperativa_id, item.producto_id, item.cantidad))) {
+        throw new ErrorPedido(409, 'STOCK_INSUFICIENTE', 'Sin stock suficiente');
+      }
+    }
+    return detallarPedido(await guardarEstadoPedido(cliente, id, 'recibido'), detalles);
+  }, 'read committed');
+}
+
+export async function gestionarEstadoPedido(id: number, cooperativaId: number, estado: EstadoGestion): Promise<PedidoConsultado> {
+  return enTransaccion(async (cliente) => {
+    const pedido = await buscarCabeceraPedido(cliente, id, { rol: 'cooperativa', id: cooperativaId }, true);
+    if (!pedido) throw pedidoNoEncontrado();
+    const origen = estadoVisible(pedido.estado);
+    if ((estado === 'preparado' && origen !== 'recibido') || (estado === 'entregado' && origen !== 'preparado')) {
+      throw transicionInvalida();
+    }
+    const actualizado = await guardarEstadoPedido(cliente, id, estado);
+    return detallarPedido(actualizado, await listarDetallesPedido(cliente, id));
+  }, 'read committed');
 }

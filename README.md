@@ -1,15 +1,15 @@
 # Feria Andina
 
-Plataforma para cooperativas y consumidores. Implementa un **catálogo público paginado** y una API para **crear pedidos pendientes con un consumidor autenticado**. Crear un pedido comprueba disponibilidad y conserva precios históricos; **no reserva ni descuenta stock**.
+Plataforma para cooperativas y consumidores. La API incluye catálogo público, login, gestión de productos propios, pedidos con confirmación de stock y un informe de ventas por producto y mes de entrega.
 
-El frontend muestra el catálogo de la cooperativa 1. No hay interfaz de pedidos, login, registro, contraseñas, carrito ni confirmación implementados. El diseño completo de M2 se conserva como referencia, sin implicar que todos sus endpoints existan.
+La web conecta el catálogo, el carrito y los pedidos del comprador con la gestión de productos, pedidos y ventas de cada cooperativa. Seguí [el recorrido desde el navegador](#probar-el-mvp-en-el-navegador) o la [guía de la API](docs/postgresql-m6.md).
 
 ## Stack y requisitos
 
 | Área | Tecnologías / requisito |
 |---|---|
 | Frontend | React 19.3.1, TypeScript 5.9.3, Redux Toolkit 2.16.0, React Redux, MUI 9.6.0, Emotion y Vite 8.4.1 |
-| Backend | Node.js, Express 5.3.0, TypeScript estricto, pg 8.23.1 y jose 6.2.3 para JWT |
+| Backend | Node.js, Express 5.3.0, TypeScript estricto, pg 8.23.1, jose 6.2.3 y bcryptjs 3.0.3 |
 | Calidad | Vitest 5.1.2, Supertest, Testing Library y ESLint |
 | Node | **>=22.22.2 y <23** para ambos proyectos; probado con 22.23.2. El backend admite >=22.13.0, pero el frontend exige el mínimo superior |
 | npm | Probado con **10.8.2**; usar los lockfiles mediante `npm ci` |
@@ -31,7 +31,7 @@ npm ci
 Set-Location -LiteralPath '..'
 ```
 
-Detenerse si falla un comando. **No hay package.json raíz**: ejecutar npm dentro de cada proyecto o con `--prefix`. Para verificar los cambios de M5 antes de integrarlos, ver la sección de copia limpia al final.
+Detenerse si falla un comando. Ejecutar npm dentro de `api` y `web`, o con `--prefix`. Después de instalar, seguir la preparación de PostgreSQL y el recorrido del MVP de este README.
 
 Si `npm ci` falla con `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, verificar que la CA de la red sea confiable para Windows. En Node >=22.22.2 se puede habilitar su almacén de certificados **solo para esa terminal** y repetir la instalación:
 
@@ -52,22 +52,23 @@ Esta solución fue comprobada en la verificación M5 y conserva la validación T
 | `PGDATABASE` | Obligatoria al arrancar. Usar `feria_andina_m4` para catálogo y pedidos actuales |
 | `PGUSER`, `PGPASSWORD` | Credenciales locales del rol `feria_andina_m4_app`, cargadas temporalmente |
 | `PORT` | Puerto HTTP; por defecto 3001. Mantener 3001 para el proxy actual de Vite |
-| `JWT_CLAVE_BASE64` | Para POST: secreto externo aleatorio de al menos 32 bytes, base64 canónico; sin valor predeterminado |
-| `JWT_EMISOR`, `JWT_AUDIENCIA` | Para POST: valores explícitos que deben coincidir con el emisor del token |
+| `JWT_CLAVE_BASE64` | Para login y solicitudes autenticadas. Secreto aleatorio de al menos 32 bytes en base64 canónico |
+| `JWT_EMISOR`, `JWT_AUDIENCIA` | Valores explícitos que usa la API al emitir y verificar el JWT |
 
-GET /productos no requiere JWT. POST /pedidos verifica HS256, firma, emisor, audiencia, sub, iat y exp; consulta usuario habilitado y rol en PostgreSQL. Un emisor controlado debe compartir la configuración JWT. **No existe un endpoint que emita tokens**. Los tests de integración generan claves y JWT efímeros automáticamente. No se procesa una contraseña de usuario de la aplicación; bcrypt no es una dependencia instalada.
+GET /productos y GET /cooperativas son públicos. POST /auth/login emite un JWT de una hora para cuentas provisionadas por un administrador. En cada petición privada, la API verifica el token y consulta habilitación, rol y cooperativa activa en PostgreSQL.
 
 ## PostgreSQL: esquema y datos de ejemplo
 
-Usar una instalación local autorizada y verificar la conexión en pgAdmin antes de cada script. Si las bases M4 ya están preparadas, **no repetir creación, migración ni carga**. Nunca ejecutar estos scripts sobre `feria_andina_m3`. Para verificar en limpio sin afectar bases anteriores, usar otra instancia PostgreSQL, como se explica al final.
+Usar una instalación local autorizada y verificar la conexión en pgAdmin antes de cada script. Si `feria_andina_m4` ya tiene la migración `001`, hacer un backup y aplicar únicamente `002` si falta. Los pasos de creación y carga de ejemplo son para bases nuevas. Para una verificación en limpio, usar otra instancia PostgreSQL.
 
 Con una cuenta administradora local en pgAdmin:
 
 1. Conectar a `template1` y ejecutar **sentencia por sentencia**, con autocommit, [postgresql-m4-preparacion.sql](docs/postgresql-m4-preparacion.sql). Crea roles sin privilegios administrativos y las bases `feria_andina_m4` y `feria_andina_m4_test`. Si existe un nombre o falla una sentencia, detenerse; no borrar ni reutilizar automáticamente. CREATE DATABASE no admite una transacción global.
 2. Establecer contraseñas distintas de `feria_andina_m4_app` y `feria_andina_m4_pruebas` en las propiedades de pgAdmin, fuera del repositorio.
 3. Conectar a **cada base nueva** y ejecutar completo [postgresql-m4-001.sql](docs/postgresql-m4-001.sql). Registra migración 001 y no es un reset.
-4. Solo en **`feria_andina_m4_test`**, ejecutar [postgresql-m4-test.sql](docs/postgresql-m4-test.sql): marcador y permisos de testing.
-5. Solo en **`feria_andina_m4`** vacía, ejecutar [postgresql-m4-datos.sql](docs/postgresql-m4-datos.sql): consumidor 1, cooperativa 1 y productos 7 (stock 5) y 8 (stock 0). Los tests cargan sus propios datos; no necesitan esta carga de desarrollo.
+4. Aplicar [postgresql-m6-002.sql](docs/postgresql-m6-002.sql) a cada base autorizada después de 001. En una base ya preparada, aplicar únicamente la migración pendiente. Ver [identificación del destino y permisos](docs/postgresql-m6.md#preparar-postgresql).
+5. Solo en **`feria_andina_m4_test`** nueva, ejecutar [postgresql-m4-test.sql](docs/postgresql-m4-test.sql) para instalar el marcador y los permisos de pruebas.
+6. Solo en **`feria_andina_m4`** vacía, se puede cargar [postgresql-m4-datos.sql](docs/postgresql-m4-datos.sql). Los tests cargan sus propios datos.
 
 Tablas mínimas: usuarios, cooperativas, productos, pedidos y detalle_pedido. Los scripts verifican destinos y no se ejecutan al iniciar Express. La integración **borra y repone las tablas de negocio de prueba** y crea/elimina un trigger para provocar un fallo real de persistencia. Usar únicamente la instancia y base de prueba previstas. Procedimiento y permisos: [guía PostgreSQL M4](docs/postgresql-m4.md).
 
@@ -97,7 +98,7 @@ finally {
 }
 ```
 
-Este bloque permite probar el catálogo sin JWT. Para POST manual, configurar además las tres variables JWT de la tabla en el entorno temporal y obtener un token de un emisor controlado. Sin esa configuración el POST no está listo para uso manual; los tests siguientes sí configuran sus tokens. El backend no tiene script dev: se compila y arranca con Node.
+Este bloque permite probar el catálogo sin JWT. Para iniciar sesión y probar rutas privadas, seguí [los pasos del Módulo 6](docs/postgresql-m6.md#arrancar-la-api-y-probar-el-recorrido).
 
 En otra terminal, desde la raíz:
 
@@ -105,7 +106,7 @@ En otra terminal, desde la raíz:
 npm --prefix web run dev
 ```
 
-Abrir **http://127.0.0.1:5173**. Backend: **http://127.0.0.1:3001**. El proxy de desarrollo elimina `/api`: el navegador llama `/api/productos` y Express recibe `/productos`; igual para `/api/pedidos`. No cambiar solo PORT: el destino del proxy está fijado en 3001. Los puertos 3001 y 5173 deben estar disponibles. Ctrl+C detiene los servidores; cerrar las terminales nuevas elimina sus variables temporales.
+Abrí **http://127.0.0.1:5173**. El proxy elimina `/api` antes de enviar la petición a Express en **http://127.0.0.1:3001**. Si levantás la API en otro puerto, configurá `FERIA_API_URL` en la terminal de Vite antes de arrancarlo.
 
 Prueba pública de lectura con los datos de desarrollo cargados:
 
@@ -114,6 +115,26 @@ curl.exe -i 'http://127.0.0.1:3001/productos?cooperativaId=1&pagina=1'
 ```
 
 Resultado esperado: 200 y un arreglo que incluya los productos 7 y 8; el producto sin stock conserva su precio. Esta respuesta se comprobó en la verificación M5 con un cliente HTTP automatizado, tanto directamente como por el proxy de Vite.
+
+## Probar el MVP en el navegador
+
+Prepará una base PostgreSQL autorizada con la migración 002 y provisioná una cuenta de cada rol siguiendo [la guía de M6](docs/postgresql-m6.md). Esa guía arranca la API en el puerto 3002. Para servir el build en un puerto independiente, ejecutá desde la raíz:
+
+```powershell
+npm --prefix web run build
+if ($LASTEXITCODE -ne 0) { throw 'Falló el build del frontend' }
+$env:FERIA_API_URL = 'http://127.0.0.1:3002'
+npm --prefix web run preview -- --port 5174
+```
+
+1. Abrí **http://127.0.0.1:5174**. Ingresá como cooperativa y creá un producto en **Mis productos** con al menos dos unidades.
+2. Cerrá sesión, seleccioná esa cooperativa en el catálogo y agregá una unidad al pedido. Entrá desde el carrito con la cuenta de comprador y confirmá. Comprobá que figure como **Recibido** en **Mis pedidos** y que haya una unidad menos en el catálogo.
+3. Volvé a entrar como cooperativa. En **Pedidos**, abrí el detalle y marcá **Preparado**, luego **Entregado**.
+4. Abrí **Ventas** y filtrá por el mes de entrega. Comprobá cantidad e importe. Desde **Mis productos** también podés editar stock o dar de baja el producto.
+
+La sesión vive en memoria en cada pestaña. Si recargás o cerrás una pestaña, volvé a ingresar. Podés usar pestañas distintas para probar los dos roles.
+
+El autor completó el recorrido manual de M6 en desarrollo y verificó el aislamiento con una segunda cooperativa, el descuento de stock y la conservación de la venta después de la baja lógica. La bitácora distingue esa prueba de las suites automatizadas en PostgreSQL descartable. [Resultados y capturas de M6](docs/bitacora.md#pruebas-manuales-del-mvp)
 
 ## Tests y cobertura
 
@@ -163,14 +184,14 @@ finally {
 }
 ```
 
-Vitest usa NODE_ENV=test por defecto; si se hereda otro valor, la protección lo rechaza. Se exigen host/rol/base exactos, opt-in, identidad real de PostgreSQL, marcador y migración 001. No hay fallback a desarrollo. `npm --prefix api test` incluye integración y **falla si no está configurada**.
+Vitest usa NODE_ENV=test por defecto. Para integrar se exigen host, rol y base explícitos, identidad verificada en PostgreSQL, marcador y migración 002. `npm --prefix api test` incluye esa suite.
 
-Reportes completos: `api/coverage/index.html`, `coverage-summary.json` y `lcov.info`. El mensaje **«Error interno al crear el pedido»** es intencional en el test de rollback. Línea base M4 comprobada: **166 tests de backend (144 unitarios + 22 reales) y 21 de frontend**; no es una nueva verificación de este README. No hay script de cobertura de frontend configurado.
+Los reportes completos de cobertura quedan en `api/coverage`. Los tests de rollback producen intencionalmente un error interno. La línea base histórica de M4 fue de 166 tests de backend y 21 de frontend.
 
 ## API y estructura
 
 - [OpenAPI 3.1.0: endpoints implementados](docs/openapi.yaml). Archivo estático: Express no sirve Swagger UI ni una ruta /docs.
-- [Diseño histórico de pedidos](docs/api-pedidos.md): incluye GET/PATCH previstos, todavía no implementados.
+- [Diseño histórico de pedidos de M2](docs/api-pedidos.md) y [recorrido del backend M6](docs/postgresql-m6.md).
 - [Catálogo M3](docs/catalogo-m3.md), [PostgreSQL M4](docs/postgresql-m4.md) y [decisiones/evidencias M4](docs/bitacora-m4.md).
 
 ```text
@@ -187,7 +208,9 @@ docs/                     # SQL, OpenAPI, documentación y evidencias
 AGENTS.md
 ```
 
-## Verificar este README desde una copia limpia
+## Evidencia histórica de copia limpia en M5
+
+Este registro corresponde al código de M5 en el commit indicado al final. Para preparar M6, usá las secciones vigentes de PostgreSQL y del recorrido en el navegador.
 
 ### Preparación de la copia
 

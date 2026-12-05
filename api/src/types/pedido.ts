@@ -1,5 +1,4 @@
-import type { RequestHandler } from 'express';
-import type { UsuarioAutenticado } from './autenticacion.js';
+import type { ManejadorApi } from './autenticacion.js';
 
 export const MAXIMO_ENTERO = 2147483647;
 export const MAXIMO_ITEMS = 100;
@@ -36,8 +35,17 @@ export interface RespuestaErrorPedido {
   error: { codigo: string; mensaje: string };
 }
 
-export type ManejadorPedido = RequestHandler<
-  Record<string, string>, Pedido | RespuestaErrorPedido, unknown,
-  Record<string, unknown>,
-  { esPedido: boolean; usuario: UsuarioAutenticado; entrada: NuevoPedido }
->;
+export type EstadoPedido = 'pendiente' | 'recibido' | 'preparado' | 'entregado' | 'cancelado';
+export type EstadoGestion = 'preparado' | 'entregado';
+export type AlcancePedido = { rol: 'consumidor' | 'cooperativa'; id: number };
+
+export interface ResumenPedido extends Omit<Pedido, 'estado' | 'items'> {
+  estado: EstadoPedido;
+  fecha_entrega: string | null;
+}
+
+export interface PedidoConsultado extends ResumenPedido {
+  items: DetallePedido[];
+}
+
+export type ManejadorPedido = ManejadorApi<Pedido | RespuestaErrorPedido, { entrada: NuevoPedido }>;
