@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { TarjetaProducto } from '../src/components/common/TarjetaProducto';
+import estilos from '../src/components/common/TarjetaProducto.module.css';
 import type { Producto } from '../src/types/producto';
 
 const producto: Producto = { id: 1, nombre: 'Poncho de llama', precio: 1500.5, stock: 4 };
@@ -10,14 +11,14 @@ describe('TarjetaProducto', () => {
     render(<TarjetaProducto producto={producto} />);
     expect(screen.getByRole('heading', { name: 'Poncho de llama', level: 2 })).toBeTruthy();
     expect(screen.getByText(/\$\s*1\.500,50/)).toBeTruthy();
-    expect(screen.getByText('Stock disponible: 4')).toBeTruthy();
+    expect(Array.from(screen.getByText('Stock disponible: 4').classList)).toContain(estilos.disponible);
     expect(screen.queryByText('Sin stock')).toBeNull();
   });
 
   it('conserva el precio visible cuando el stock es cero', () => {
     render(<TarjetaProducto producto={{ ...producto, stock: 0 }} />);
     expect(screen.getByRole('heading', { name: 'Poncho de llama' })).toBeTruthy();
-    expect(screen.getByText('Sin stock')).toBeTruthy();
+    expect(Array.from(screen.getByText('Sin stock').classList)).toContain(estilos.agotado);
     expect(screen.getByText(/\$\s*1\.500,50/)).toBeTruthy();
     expect(screen.queryByText(/Stock disponible:/)).toBeNull();
   });

@@ -9,15 +9,20 @@ import estilos from './TarjetaProducto.module.css';
  * @example <TarjetaProducto producto={{ id: 1, nombre: 'Poncho', precio: 1500, stock: 0 }} />
  */
 export function TarjetaProducto({ producto, accion }: { producto: Producto; accion?: ReactNode }) {
+  const agotado = producto.stock === 0;
+
   return (
     <Card component="article" variant="outlined" className={estilos.tarjeta}>
-      <CardContent>
+      <CardContent className={estilos.contenido}>
         <Typography component="h2" variant="h6">{producto.nombre}</Typography>
         <Typography component="p" className={estilos.precio}>{formatearPrecio(producto.precio)}</Typography>
-        <Typography component="p">
-          {producto.stock === 0 ? 'Sin stock' : `Stock disponible: ${producto.stock}`}
-        </Typography>
-        {accion}
+        <div className={estilos.disponibilidad}>
+          <Typography component="p" variant="body2"
+            className={`${estilos.indicadorStock} ${agotado ? estilos.agotado : estilos.disponible}`}>
+            {agotado ? 'Sin stock' : `Stock disponible: ${producto.stock}`}
+          </Typography>
+          {accion}
+        </div>
       </CardContent>
     </Card>
   );

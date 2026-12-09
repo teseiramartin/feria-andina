@@ -1,9 +1,50 @@
 .tarjeta {
+  display: flex;
+  flex-direction: column;
   height: 100%;
   overflow-wrap: anywhere;
+}
+
+.contenido {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 }
 
 .tarjeta .precio {
   font-weight: 700;
   margin-block: 0.75rem;
+}
+
+.disponibilidad {
+  margin-top: auto;
+}
+
+.tarjeta .indicadorStock {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.375rem;
+  font-weight: 600;
+}
+
+.indicadorStock::before {
+  content: '';
+  flex: 0 0 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+.disponible {
+  color: var(--mui-palette-secondary-main, #285544);
+  background-color: #E3F0E8;
+}
+
+.agotado {
+  color: #87362B;
+  background-color: #F6E3DE;
 }
