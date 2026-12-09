@@ -1,5 +1,5 @@
 import { ThemeProvider } from '@mui/material/styles';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
@@ -8,12 +8,15 @@ import { crearStore } from '../src/store';
 import { agregarProducto, editarCantidad } from '../src/store/slices/carritoSlice';
 import { guardarSesion } from '../src/store/slices/sesionSlice';
 import { temaFeria } from '../src/theme/feria';
+import { MAXIMO_PRODUCTOS_PEDIDO } from '../src/types/pedido';
 import type { Rol, Sesion } from '../src/types/sesion';
 
 const fetchSimulado = vi.fn<typeof fetch>();
 const cooperativa = { id: 1, nombre: 'Cooperativa de la Quebrada' };
 const otraCooperativa = { id: 2, nombre: 'Productores de la Puna' };
 const producto = { id: 8, nombre: 'Maíz morado', precio: 25.50, stock: 2 };
+const productoAgotado = { id: 9, nombre: 'Comino regional', precio: 12, stock: 0 };
+const productoOtraCooperativa = { id: 10, nombre: 'Sal de la Puna', precio: 30, stock: 5 };
 const fecha = '2026-12-04T21:00:00.000Z';
 const resumen = {
   id: 12, consumidor_id: 5, cooperativa_id: 1, estado: 'recibido',
@@ -53,6 +56,15 @@ function completarIngreso() {
   fireEvent.change(screen.getByLabelText(/correo/i), { target: { value: 'comprador@example.test' } });
   fireEvent.change(screen.getByLabelText(/contraseña/i), { target: { value: 'clave-de-prueba' } });
   fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
+}
+
+function simularCatalogo() {
+  simularApi((ruta) => {
+    if (ruta === '/api/cooperativas') return respuesta([cooperativa, otraCooperativa]);
+    if (ruta === '/api/productos?cooperativaId=1&pagina=1') return respuesta([producto, productoAgotado]);
+    if (ruta === '/api/productos?cooperativaId=2&pagina=1') return respuesta([productoOtraCooperativa]);
+    throw Error(`Ruta inesperada: ${ruta}`);
+  });
 }
 
 beforeEach(() => {
@@ -110,6 +122,60 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     expect(store.getState().carrito).toMatchObject({
       cooperativa, lineas: [{ cantidad: 2, producto }],
     });
+  });
+
+  it.each([undefined, 'consumidor'] as const)(
+    'muestra la acción deshabilitada para un agotado con rol %s y conserva el tope de stock',
+    async (rol) => {
+      simularCatalogo();
+      const store = montar('/', rol);
+      const disponible = await screen.findByRole('button', { name: 'Agregar Maíz morado al pedido' });
+      const agotado = screen.getByRole('button', { name: 'Agregar Comino regional al pedido' });
+
+      expect(disponible).toHaveProperty('disabled', false);
+      expect(agotado).toHaveProperty('disabled', true);
+      fireEvent.click(agotado);
+      expect(store.getState().carrito.lineas).toHaveLength(0);
+
+      fireEvent.click(disponible);
+      fireEvent.click(disponible);
+      expect(disponible).toHaveProperty('disabled', true);
+      expect(store.getState().carrito.lineas).toMatchObject([{ producto, cantidad: producto.stock }]);
+    },
+  );
+
+  it('mantiene las tarjetas del catálogo sin botones de pedido para la cooperativa', async () => {
+    simularCatalogo();
+    montar('/', 'cooperativa');
+
+    expect(await screen.findByText('Stock disponible: 2')).toBeDefined();
+    expect(screen.getByText('Sin stock')).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Agregar .* al pedido/ })).toBeNull();
+  });
+
+  it('deshabilita la acción en otra cooperativa mientras hay un pedido en curso', async () => {
+    simularCatalogo();
+    montar('/');
+    fireEvent.click(await screen.findByRole('button', { name: 'Agregar Maíz morado al pedido' }));
+    fireEvent.change(screen.getByLabelText('Cooperativa'), { target: { value: String(otraCooperativa.id) } });
+
+    const boton = await screen.findByRole('button', { name: 'Agregar Sal de la Puna al pedido' });
+    expect(boton).toHaveProperty('disabled', true);
+  });
+
+  it('deshabilita agregar un producto nuevo al alcanzar el máximo de productos distintos', async () => {
+    simularCatalogo();
+    const store = montar('/');
+    act(() => {
+      for (let indice = 0; indice < MAXIMO_PRODUCTOS_PEDIDO; indice += 1) {
+        store.dispatch(agregarProducto({
+          cooperativa, producto: { ...producto, id: 1000 + indice },
+        }));
+      }
+    });
+
+    const boton = await screen.findByRole('button', { name: 'Agregar Maíz morado al pedido' });
+    expect(boton).toHaveProperty('disabled', true);
   });
 
   it('reintenta la confirmación sobre el mismo borrador y refresca el catálogo', async () => {

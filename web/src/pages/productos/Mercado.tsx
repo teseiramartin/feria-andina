@@ -33,11 +33,13 @@ export function Mercado() {
   }, [despachar, catalogo.estado, catalogo.consulta, catalogo.productos]);
 
   function accionProducto(producto: Producto) {
-    if (!cooperativa || !producto.stock || rol === 'cooperativa') return null;
+    if (!cooperativa || rol === 'cooperativa') return null;
     const linea = carrito.lineas.find((item) => item.producto.id === producto.id);
     const limite = linea ? linea.cantidad >= producto.stock : carrito.lineas.length >= MAXIMO_PRODUCTOS_PEDIDO;
     return (
-      <Button fullWidth size="small" variant="outlined" sx={{ mt: 1.5 }} disabled={limite || otroPedido}
+      <Button fullWidth size="small" variant="contained" color="secondary"
+        sx={{ mt: 1.5, '&.Mui-disabled': { color: 'text.secondary' } }}
+        disabled={producto.stock === 0 || limite || otroPedido}
         aria-label={`Agregar ${producto.nombre} al pedido`} onClick={() => despachar(agregarProducto({ cooperativa, producto }))}>
         Agregar al pedido
       </Button>
