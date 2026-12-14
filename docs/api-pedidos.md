@@ -1,5 +1,7 @@
 # Diseño de la API de Pedidos · Feria Andina (MVP)
 
+> **Documento histórico de M2 y M4.** Para integrar la API actual, consultá [OpenAPI](openapi.yaml). Hoy las rutas privadas usan una cookie HttpOnly y la API valida CSRF antes de autenticar las escrituras.
+
 Especificación funcional, contractual y arquitectónica aprobada para el módulo de pedidos del backend (`/api`), alineada con `AGENTS.md` y `.github/copilot-instructions.md`.
 
 ## Incremento M4: decisiones aprobadas que precisan M2
@@ -84,7 +86,7 @@ El resto del documento conserva el diseño completo de M2. Sus referencias a la 
 
 ### 2.1 Convenciones transversales
 
-- **Autenticación**: obligatoria mediante cabecera `Authorization: Bearer <token_jwt>`.
+- **Autenticación del diseño original** mediante Bearer. El [recorrido actual](postgresql-m6.md#arrancar-la-api-y-probar-el-recorrido) utiliza la cookie del login.
 - **Identificadores**: todos los IDs en rutas, cuerpos y respuestas son enteros positivos (`> 0`).
 - **Origen confiable de datos**: `consumidor_id` se extrae exclusivamente del JWT; los precios se obtienen desde PostgreSQL (nunca del frontend).
 - **Pertenencia usuario–cooperativa**: se verifica consultando la relación correspondiente en la base de datos, sin asumir campos en el JWT que no estén definidos.

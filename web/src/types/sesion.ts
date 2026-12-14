@@ -7,7 +7,6 @@ export interface Usuario {
 }
 
 export interface Sesion {
-  token: string;
   expires_in: number;
   usuario: Usuario;
 }

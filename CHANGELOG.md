@@ -13,6 +13,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) y las 
 - Confirmación de pedidos con descuento atómico, bandeja por usuario, preparación y entrega.
 - Ventas por producto y mes de entrega con precio histórico, migración 002 y pruebas de integración del recorrido.
 - Mercado con selector de cooperativas, carrito, login y pantallas privadas conectadas a la API.
+- Recuperación de la sesión al recargar con `GET /auth/me` y cierre mediante `POST /auth/logout`.
+
+### Changed
+
+- El login entrega el JWT en una cookie HttpOnly. Los clientes deben conservar la cookie en lugar de enviar `Authorization: Bearer`. El cuerpo del login contiene `usuario` y `expires_in`.
+
+### Security
+
+- Las escrituras, incluidos el ingreso y el cierre de sesión, requieren `X-Feria-CSRF: 1`. La API comprueba el origen cuando el navegador lo informa.
 
 ## [0.1.0] - 2026-12-04
 

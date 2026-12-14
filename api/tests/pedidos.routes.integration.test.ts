@@ -41,7 +41,7 @@ afterAll(async () => {
 });
 
 function crear(cuerpo: object = entrada) {
-  return request(app).post('/pedidos').auth(jwtConsumidor, { type: 'bearer' }).send(cuerpo);
+  return request(app).post('/pedidos').set('X-Feria-CSRF', '1').set('Cookie', 'feria_sesion=' + jwtConsumidor).send(cuerpo);
 }
 async function estadoPersistido() {
   if (!pool) throw new Error('No se preparó PostgreSQL de prueba');
@@ -125,8 +125,8 @@ describe('POST /pedidos con PostgreSQL real, sin mocks', () => {
     expect(await estadoPersistido()).toEqual({ pedidos: 0, detalles: 0, stock: 5 });
   });
   it('401 y 403 preceden al análisis del JSON', async () => {
-    expect((await request(app).post('/pedidos').set('Content-Type', 'application/json').send('{')).status).toBe(401);
-    expect((await request(app).post('/pedidos').auth(jwtCooperativa, { type: 'bearer' })
+    expect((await request(app).post('/pedidos').set('X-Feria-CSRF', '1').set('Content-Type', 'application/json').send('{')).status).toBe(401);
+    expect((await request(app).post('/pedidos').set('X-Feria-CSRF', '1').set('Cookie', 'feria_sesion=' + jwtCooperativa)
       .set('Content-Type', 'application/json').send('{')).status).toBe(403);
     expect(await estadoPersistido()).toEqual({ pedidos: 0, detalles: 0, stock: 5 });
   });

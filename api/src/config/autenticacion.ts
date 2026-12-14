@@ -11,3 +11,11 @@ export function obtenerConfiguracionJwt() {
   }
   return { clave, emisor, audiencia };
 }
+
+export function configuracionCookie() {
+  const secure = process.env.NODE_ENV === 'production';
+  return {
+    nombre: secure ? '__Host-feria_sesion' : 'feria_sesion',
+    opciones: { httpOnly: true, secure, sameSite: 'strict', path: '/' } as const,
+  };
+}

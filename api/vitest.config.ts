@@ -16,6 +16,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'integracion', environment: 'node',
+          setupFiles: ['./tests/cargarEntornoPrueba.ts'],
           include: ['tests/**/*.integration.test.ts'], fileParallelism: false,
           testTimeout: 15000, hookTimeout: 15000,
         },

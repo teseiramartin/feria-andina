@@ -1,4 +1,5 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
+import { cabeceraCsrf } from './sesion.service';
 import { expirarSesion, type EstadoSesion } from '../store/slices/sesionSlice';
 import type { Cooperativa, VentaPorProductoMes } from '../types/cooperativa';
 import type { EstadoGestion, NuevoPedido, PedidoConsultado, PedidoCreado, ResumenPedido } from '../types/pedido';
@@ -10,11 +11,9 @@ function sesionActual(estado: unknown) {
 
 const peticionApi = fetchBaseQuery({
   baseUrl: new URL('/api/', window.location.origin).href,
+  credentials: 'same-origin',
   prepareHeaders(cabeceras, contexto) {
-    if (contexto.endpoint !== 'cooperativas') {
-      const sesion = sesionActual(contexto.getState());
-      if (sesion) cabeceras.set('Authorization', `Bearer ${sesion.token}`);
-    }
+    if (contexto.type === 'mutation') return new Headers(cabeceraCsrf);
     return cabeceras;
   },
 });
@@ -29,7 +28,7 @@ export const feriaApi = createApi({
     }
     const resultado = await peticionApi(argumento, contexto, opciones);
     if (resultado.error?.status === 401 && contexto.endpoint !== 'cooperativas'
-      && sesion && sesionActual(contexto.getState())?.token === sesion.token) {
+      && sesion && sesionActual(contexto.getState()) === sesion) {
       contexto.dispatch(expirarSesion());
     }
     return resultado;

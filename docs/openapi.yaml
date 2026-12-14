@@ -13,7 +13,7 @@ servers:
     description: Proxy de desarrollo de Vite; elimina /api antes de enviar a Express
 tags:
   - name: Autenticación
-    description: Inicio de sesión para cuentas provisionadas.
+    description: Inicio, consulta y cierre de sesión para cuentas provisionadas.
   - name: Cooperativas
     description: Directorio público de cooperativas activas.
   - name: Productos
@@ -29,7 +29,7 @@ paths:
       operationId: iniciarSesionUsuario
       summary: Iniciar sesión como consumidor o cooperativa
       description: Normaliza el correo, verifica la contraseña con bcrypt y emite un JWT de una hora. Las cuentas las habilita un administrador.
-      security: []
+      security: [{ csrf: [] }]
       requestBody:
         required: true
         content:
@@ -40,6 +40,9 @@ paths:
         '200':
           description: Sesión iniciada
           headers:
+            Set-Cookie:
+              description: JWT HttpOnly, SameSite=Strict, Path=/ y Secure en producción
+              schema: { type: string }
             Cache-Control:
               schema: { type: string, const: no-store }
           content:
@@ -52,9 +55,40 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorPedido' }
+        '403': { $ref: '#/components/responses/NoAutorizado' }
         '413': { $ref: '#/components/responses/CuerpoExcesivo' }
         '415': { $ref: '#/components/responses/FormatoNoAdmitido' }
         '500': { $ref: '#/components/responses/ErrorInterno' }
+  /auth/me:
+    get:
+      tags: [Autenticación]
+      operationId: consultarSesion
+      summary: Recuperar la cuenta activa sin renovar el JWT
+      security: [{ sesionCookie: [] }]
+      responses:
+        '200':
+          description: Usuario actual y segundos restantes de la sesión
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sesion' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+  /auth/logout:
+    post:
+      tags: [Autenticación]
+      operationId: cerrarSesion
+      summary: Eliminar la cookie aunque la sesión ya haya vencido
+      security: [{ csrf: [] }]
+      responses:
+        '204':
+          description: Cookie eliminada
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+        '403': { $ref: '#/components/responses/NoAutorizado' }
   /cooperativas:
     get:
       tags: [Cooperativas]
@@ -81,7 +115,7 @@ paths:
       tags: [Productos]
       operationId: listarProductosDeCooperativa
       summary: Listar productos propios, incluidos los dados de baja
-      security: [{ bearerAuth: [] }]
+      security: [{ sesionCookie: [] }]
       responses:
         '200':
           description: Productos de la cooperativa de la sesión
@@ -98,7 +132,7 @@ paths:
       tags: [Productos]
       operationId: registrarProducto
       summary: Dar de alta un producto activo de la cooperativa autenticada
-      security: [{ bearerAuth: [] }]
+      security: [{ sesionCookie: [], csrf: [] }]
       requestBody:
         required: true
         content:
@@ -124,7 +158,7 @@ paths:
       operationId: editarProducto
       summary: Editar nombre, precio y stock de un producto propio activo
       description: Enviar en stockEsperado el último stock leído. Ante STOCK_MODIFICADO, refrescar antes de volver a guardar.
-      security: [{ bearerAuth: [] }]
+      security: [{ sesionCookie: [], csrf: [] }]
       requestBody:
         required: true
         content:
@@ -153,7 +187,7 @@ paths:
       operationId: eliminarProducto
       summary: Dar de baja un producto propio activo
       description: El producto se oculta del catálogo público y permanece en pedidos y ventas históricos.
-      security: [{ bearerAuth: [] }]
+      security: [{ sesionCookie: [], csrf: [] }]
       responses:
         '204': { description: Baja lógica aplicada }
         '400': { $ref: '#/components/responses/EntradaInvalida' }
@@ -255,9 +289,13 @@ paths:
     get:
       tags: [Pedidos]
       operationId: listarPedidosUsuario
-      summary: Listar pedidos propios en orden de creación descendente
-      description: El consumidor ve sus pedidos. La cooperativa activa ve sus recibidos, preparados y entregados.
-      security: [{ bearerAuth: [] }]
+      summary: Listar pedidos propios
+      description: >
+        La cooperativa activa ve primero los recibidos, luego los preparados y por último los entregados.
+        Los estados históricos confirmado y en_preparacion cuentan como recibidos.
+        Dentro de cada estado, los pedidos se ordenan por fecha de creación descendente y luego por ID descendente.
+        Para el consumidor se aplica el mismo orden cronológico a todos sus pedidos, independientemente del estado.
+      security: [{ sesionCookie: [] }]
       responses:
         '200':
           description: Cabeceras de pedidos autorizados
@@ -274,7 +312,7 @@ paths:
       operationId: registrarPedido
       summary: Crear un pedido pendiente de una única cooperativa
       description: >-
-        Orden real: autenticación, autorización del rol consumidor, tipo y cuerpo
+        Orden real: protección CSRF, autenticación, autorización del rol consumidor, tipo y cuerpo
         JSON, existencia de cooperativa/productos, reglas de negocio. Los precios
         y la identidad no se aceptan del cuerpo: se toman de PostgreSQL y del
         sub verificado, respectivamente. El usuario debe existir y estar habilitado;
@@ -287,7 +325,8 @@ paths:
         históricos, calcula el total en centavos bigint y publica importes numéricos.
         No reserva ni modifica stock. Los IDs y fechas de los ejemplos son ilustrativos.
       security:
-        - bearerAuth: []
+        - sesionCookie: []
+          csrf: []
       requestBody:
         required: true
         description: >-
@@ -366,7 +405,7 @@ paths:
                   codigo: NO_AUTENTICADO
                   mensaje: Token de autenticación ausente o inválido
         '403':
-          description: Usuario autenticado sin rol consumidor; anterior al análisis del cuerpo
+          description: Solicitud CSRF rechazada o usuario sin rol consumidor
           content:
             application/json:
               schema:
@@ -461,7 +500,7 @@ paths:
       tags: [Pedidos]
       operationId: consultarPedido
       summary: Consultar un pedido propio con sus ítems
-      security: [{ bearerAuth: [] }]
+      security: [{ sesionCookie: [] }]
       responses:
         '200': { $ref: '#/components/responses/DetallePedido' }
         '400': { $ref: '#/components/responses/EntradaInvalida' }
@@ -477,7 +516,7 @@ paths:
       operationId: confirmarPedidoComprador
       summary: Confirmar un pedido pendiente propio como consumidor
       description: Revalida actividad y stock, descuenta inventario y deja el pedido recibido en una sola transacción. Conserva los precios del borrador. Una segunda confirmación devuelve 409.
-      security: [{ bearerAuth: [] }]
+      security: [{ sesionCookie: [], csrf: [] }]
       responses:
         '200': { $ref: '#/components/responses/DetallePedido' }
         '400': { $ref: '#/components/responses/EntradaInvalida' }
@@ -498,7 +537,7 @@ paths:
       operationId: actualizarEstadoPedido
       summary: Avanzar un pedido propio como cooperativa
       description: Permite recibido a preparado y preparado a entregado. Al entregar se registra fecha_entrega.
-      security: [{ bearerAuth: [] }]
+      security: [{ sesionCookie: [], csrf: [] }]
       requestBody:
         required: true
         content:
@@ -529,7 +568,7 @@ paths:
       operationId: listarVentas
       summary: Consultar ventas propias por producto y mes de entrega
       description: Agrupa únicamente entregas con fecha conocida en America/Argentina/Jujuy. Importe en ARS calculado con el precio unitario histórico.
-      security: [{ bearerAuth: [] }]
+      security: [{ sesionCookie: [] }]
       parameters:
         - name: mes
           in: query
@@ -567,7 +606,7 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorPedido' }
     NoAutorizado:
-      description: Rol incorrecto o cooperativa sin asociación activa
+      description: Solicitud CSRF rechazada, rol incorrecto o cooperativa sin asociación activa
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorPedido' }
@@ -597,12 +636,20 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/PedidoConsultado' }
   securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
+    csrf:
+      type: apiKey
+      in: header
+      name: X-Feria-CSRF
       description: >-
-        Authorization Bearer con JWT HS256. Firma, issuer y audience deben coincidir
+        Enviar el valor 1 en todas las escrituras, incluidos login y logout.
+        Si se incluyen, Origin debe coincidir con el origen público y Sec-Fetch-Site
+        debe ser same-origin. El rechazo devuelve 403 con el código CSRF_INVALIDO.
+    sesionCookie:
+      type: apiKey
+      in: cookie
+      name: feria_sesion
+      description: >-
+        En producción se llama __Host-feria_sesion. JWT HS256. Firma, issuer y audience deben coincidir
         con JWT_CLAVE_BASE64, JWT_EMISOR y JWT_AUDIENCIA del servidor. Se exigen sub,
         iat y exp; sub representa un ID positivo en formato decimal sin ceros
         iniciales y no mayor que 2147483647. El rol, la habilitación y la relación con
@@ -621,10 +668,10 @@ components:
           description: Máximo 72 bytes UTF-8.
     Sesion:
       type: object
-      required: [token, expires_in, usuario]
+      additionalProperties: false
+      required: [expires_in, usuario]
       properties:
-        token: { type: string }
-        expires_in: { type: integer, const: 3600 }
+        expires_in: { type: integer, minimum: 1, maximum: 3600 }
         usuario:
           type: object
           required: [id, rol, cooperativa_id]
@@ -829,6 +876,7 @@ components:
               enum:
                 - VALIDACION_ENTRADA
                 - NO_AUTENTICADO
+                - CSRF_INVALIDO
                 - NO_AUTORIZADO
                 - NO_ENCONTRADO
                 - CREDENCIALES_INVALIDAS
