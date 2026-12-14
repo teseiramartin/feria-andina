@@ -97,36 +97,45 @@ $env:JWT_AUDIENCIA = 'feria-andina-api'
 npm --prefix api start
 ```
 
-Abrí otra terminal para probar. Las contraseñas se ingresan enmascaradas y los tokens se usan en memoria. Cerrá ambas terminales al finalizar para liberar los datos de sesión.
+Para usar esta misma API desde el navegador, configurá `$env:FERIA_API_URL = 'http://127.0.0.1:3002'` en la terminal de Vite antes de iniciar la web. El ejemplo genera una clave JWT nueva en cada arranque, por lo que tendrás que volver a ingresar si reiniciás esta API.
+
+Abrí otra terminal para probar. Las contraseñas se ingresan enmascaradas y cada cuenta usa su propio contenedor de cookies. Cerrá ambas terminales al finalizar para liberar los datos de sesión.
 
 ```powershell
 $apiM6 = 'http://127.0.0.1:3002'
+$csrfM6 = @{ 'X-Feria-CSRF' = '1' }
 function Iniciar-SesionM6($cuentaSolicitada) {
     $correoM6 = Read-Host "Correo $cuentaSolicitada"
     $claveM6 = Read-Host "Contraseña $cuentaSolicitada" -MaskInput
     $cuerpoM6 = @{ correo = $correoM6; contrasena = $claveM6 } | ConvertTo-Json -Compress
-    Invoke-RestMethod "$apiM6/auth/login" -Method Post -ContentType 'application/json' -Body $cuerpoM6
+    Invoke-RestMethod "$apiM6/auth/login" -Method Post -Headers $csrfM6 -SessionVariable sesionM6 -ContentType 'application/json' -Body $cuerpoM6 | Out-Null
+    return $sesionM6
 }
 $consumidorM6 = Iniciar-SesionM6 'consumidor'
 $cooperativaM6 = Iniciar-SesionM6 'cooperativa'
-$comoConsumidorM6 = @{ Authorization = "Bearer $($consumidorM6.token)" }
-$comoCooperativaM6 = @{ Authorization = "Bearer $($cooperativaM6.token)" }
-$cooperativaIdM6 = $cooperativaM6.usuario.cooperativa_id
+$cooperativaIdM6 = (Invoke-RestMethod "$apiM6/auth/me" -WebSession $cooperativaM6).usuario.cooperativa_id
 Invoke-RestMethod "$apiM6/cooperativas"
-$productoM6 = Invoke-RestMethod "$apiM6/cooperativa/productos" -Method Post -Headers $comoCooperativaM6 -ContentType 'application/json' -Body '{"nombre":"Producto demo","precio":25.50,"stock":2}'
+$productoM6 = Invoke-RestMethod "$apiM6/cooperativa/productos" -Method Post -Headers $csrfM6 -WebSession $cooperativaM6 -ContentType 'application/json' -Body '{"nombre":"Producto demo","precio":25.50,"stock":2}'
 Invoke-RestMethod "$apiM6/productos?cooperativaId=$cooperativaIdM6"
 $borradorM6 = @{ cooperativa_id = $cooperativaIdM6; items = @(@{ producto_id = $productoM6.id; cantidad = 1 }) } | ConvertTo-Json -Depth 3 -Compress
-$pedidoM6 = Invoke-RestMethod "$apiM6/pedidos" -Method Post -Headers $comoConsumidorM6 -ContentType 'application/json' -Body $borradorM6
-Invoke-RestMethod "$apiM6/pedidos/$($pedidoM6.id)/confirmacion" -Method Post -Headers $comoConsumidorM6
-Invoke-RestMethod "$apiM6/cooperativa/productos" -Headers $comoCooperativaM6
-Invoke-RestMethod "$apiM6/pedidos/$($pedidoM6.id)/estado" -Method Patch -Headers $comoCooperativaM6 -ContentType 'application/json' -Body '{"estado":"preparado"}'
-Invoke-RestMethod "$apiM6/pedidos/$($pedidoM6.id)/estado" -Method Patch -Headers $comoCooperativaM6 -ContentType 'application/json' -Body '{"estado":"entregado"}'
-Invoke-RestMethod "$apiM6/cooperativa/ventas" -Headers $comoCooperativaM6
+$pedidoM6 = Invoke-RestMethod "$apiM6/pedidos" -Method Post -Headers $csrfM6 -WebSession $consumidorM6 -ContentType 'application/json' -Body $borradorM6
+Invoke-RestMethod "$apiM6/pedidos/$($pedidoM6.id)/confirmacion" -Method Post -Headers $csrfM6 -WebSession $consumidorM6
+Invoke-RestMethod "$apiM6/cooperativa/productos" -WebSession $cooperativaM6
+Invoke-RestMethod "$apiM6/pedidos/$($pedidoM6.id)/estado" -Method Patch -Headers $csrfM6 -WebSession $cooperativaM6 -ContentType 'application/json' -Body '{"estado":"preparado"}'
+Invoke-RestMethod "$apiM6/pedidos/$($pedidoM6.id)/estado" -Method Patch -Headers $csrfM6 -WebSession $cooperativaM6 -ContentType 'application/json' -Body '{"estado":"entregado"}'
+Invoke-RestMethod "$apiM6/cooperativa/ventas" -WebSession $cooperativaM6
 ```
 
 El pedido pasa de `pendiente` a `recibido`, `preparado` y `entregado`. Tras confirmar, el producto queda con stock 1. La venta del producto nuevo muestra `unidades: "1"` e `importe: "25.50"`. El panel acepta `?mes=AAAA-MM`; las fechas se agrupan en hora de Jujuy. Los importes y las unidades agregadas se publican como cadenas para mantener precisión.
 
 Para editar el producto, enviá `PUT /cooperativa/productos/{id}` con `nombre`, `precio`, `stock` y el último stock leído como `stockEsperado`. Para la baja, usá `DELETE /cooperativa/productos/{id}`. Una confirmación repetida devuelve 409 y un pedido ajeno devuelve 404. Consultá los cuerpos y códigos completos en [OpenAPI](openapi.yaml).
+
+Al terminar, cerrá ambas sesiones en la misma terminal. Cada llamada devuelve `204` y elimina la cookie de su contenedor. Si volvés a consultar `GET /auth/me` con ese contenedor, la respuesta esperada es `401`.
+
+```powershell
+Invoke-RestMethod "$apiM6/auth/logout" -Method Post -Headers $csrfM6 -WebSession $consumidorM6
+Invoke-RestMethod "$apiM6/auth/logout" -Method Post -Headers $csrfM6 -WebSession $cooperativaM6
+```
 
 ## Repetir las verificaciones automatizadas
 

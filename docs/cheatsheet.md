@@ -21,6 +21,7 @@
 
 - Usá TypeScript estricto sin `any`, nombres del dominio en español y la arquitectura existente. La API pasa de rutas a controladores, servicios y modelos. En React, las peticiones van en servicios y Redux guarda el estado compartido. [AGENTS.md](../AGENTS.md)
 - Validá entradas, parametrizá SQL y separá autenticación JWT y autorización. El rol y la cooperativa de una operación privada salen de la cuenta autenticada. Usá bcrypt para los hashes de contraseñas y mantené secretos fuera de Git.
+- Para probar rutas privadas, conservá la cookie HttpOnly del login. Enviá `X-Feria-CSRF: 1` en las escrituras. Un `403` con `CSRF_INVALIDO` indica un problema de cabecera u origen. [Verificación de sesión](../README.md#verificar-la-sesión-al-recargar)
 - Si la IA oculta el precio con stock cero o confunde catálogo vacío con cooperativa inexistente, comprobá el precio visible, `200 []` y `404`. [Catálogo M3](catalogo-m3.md#contrato-http)
 - Si la propuesta valida stock solo en el borrador, probá dos confirmaciones por la última unidad y un fallo que revierta el descuento. Los mocks HTTP y la prueba contra PostgreSQL cubren etapas distintas. [Tests M6](../api/tests/mvp.routes.integration.test.ts)
 - Si la IA lleva `/api` al servidor Express o usa props incompatibles con MUI 9, contrastá OpenAPI con el proxy y corré `typecheck`. [Contrato](openapi.yaml) · [Registro M6](bitacora.md)

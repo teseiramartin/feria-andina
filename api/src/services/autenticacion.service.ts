@@ -3,17 +3,28 @@ import { compare, hash } from 'bcryptjs';
 import { SignJWT } from 'jose';
 import { obtenerConfiguracionJwt } from '../config/autenticacion.js';
 import { buscarCredenciales } from '../models/usuarios.model.js';
-import type { EntradaLogin, Sesion } from '../types/autenticacion.js';
+import type { EntradaLogin, Sesion, UsuarioAutenticado } from '../types/autenticacion.js';
 import { ErrorPedido } from '../utils/errores.js';
 
 const DURACION_SESION_SEGUNDOS = 3600;
 let hashSenuelo: Promise<string> | undefined;
 
-export async function iniciarSesion({ correo, contrasena }: EntradaLogin): Promise<Sesion> {
+function puedeIniciarSesion(usuario: UsuarioAutenticado) {
+  return usuario.rol !== 'cooperativa' || usuario.cooperativa_id !== null;
+}
+
+export function recuperarSesion(usuario: UsuarioAutenticado, expiresIn: number): Sesion {
+  if (!puedeIniciarSesion(usuario)) {
+    throw new ErrorPedido(401, 'NO_AUTENTICADO', 'La sesión ya no está disponible');
+  }
+  return { usuario, expires_in: expiresIn };
+}
+
+export async function iniciarSesion({ correo, contrasena }: EntradaLogin): Promise<Sesion & { token: string }> {
   const cuenta = await buscarCredenciales(correo);
   const hashGuardado = cuenta?.contrasena_hash ?? await (hashSenuelo ??= hash(randomBytes(32).toString('hex'), 12));
   const valida = await compare(contrasena, hashGuardado);
-  if (!valida || !cuenta || (cuenta.rol === 'cooperativa' && cuenta.cooperativa_id === null)) {
+  if (!valida || !cuenta || !puedeIniciarSesion(cuenta)) {
     throw new ErrorPedido(401, 'CREDENCIALES_INVALIDAS', 'Correo o contraseña inválidos');
   }
   const { clave, emisor, audiencia } = obtenerConfiguracionJwt();

@@ -34,8 +34,14 @@ function valoresAlcance(alcance: AlcancePedido): [number | null, number | null] 
 }
 
 export function listarCabecerasPedido(alcance: AlcancePedido): Promise<CabeceraPersistida[]> {
+  const prioridadEstado = alcance.rol === 'cooperativa' ? `CASE
+    WHEN estado IN ('recibido', 'confirmado', 'en_preparacion') THEN 1
+    WHEN estado = 'preparado' THEN 2
+    WHEN estado = 'entregado' THEN 3
+  END,` : '';
   return consultar<CabeceraPersistida>(
-    `SELECT ${columnasCabecera} FROM pedidos WHERE ${filtroPorAlcance} ORDER BY fecha_creacion DESC, id DESC`,
+    `SELECT ${columnasCabecera} FROM pedidos WHERE ${filtroPorAlcance}
+     ORDER BY ${prioridadEstado} fecha_creacion DESC, id DESC`,
     valoresAlcance(alcance),
   );
 }

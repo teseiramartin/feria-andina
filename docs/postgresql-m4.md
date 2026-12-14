@@ -1,5 +1,7 @@
 # PostgreSQL M4 · Preparación y ejecución pendientes
 
+> Esta guía registra el alcance de M4. Para usar el login o ejecutar la integración actual, completá también la [migración 002 y la preparación de M6](postgresql-m6.md#preparar-postgresql).
+
 Los scripts están preparados, **no ejecutados**. El agente no creó bases, roles ni tablas, no se conectó a PostgreSQL y no leyó archivos `.env`. La integración no está aprobada hasta ejecutarse contra la base real independiente.
 
 ## 1. Preparación manual en pgAdmin
@@ -71,10 +73,6 @@ Los tests de autenticación de ese proyecto simulan únicamente la búsqueda de 
 
 ## 4. Configuración para usar el endpoint manualmente
 
-La aplicación conserva `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` y `PORT`. Para probar pedidos usar la nueva base `feria_andina_m4` y el rol `feria_andina_m4_app`, cargando credenciales con `Get-Credential` como en M3. La base M3 conserva el catálogo; no contiene las tablas del incremento.
+Para probar la versión actual, seguí el [ejemplo de PowerShell de M6](postgresql-m6.md#arrancar-la-api-y-probar-el-recorrido). Iniciá sesión como consumidor y reutilizá el contenedor de cookies en `POST /pedidos` (o `/api/pedidos` mediante Vite). Enviá `Content-Type: application/json` y `X-Feria-CSRF: 1`. Usá identificadores de productos disponibles en tu base.
 
-Agregar en el entorno temporal `JWT_CLAVE_BASE64` (al menos 32 bytes aleatorios, base64 canónico), `JWT_EMISOR` y `JWT_AUDIENCIA`. No hay valores secretos por defecto, login ni endpoint emisor. Un emisor local controlado debe firmar un JWT HS256 con el mismo secreto/emisor/audiencia, `sub` igual al ID del consumidor habilitado, `iat` y `exp`. Los tests generan su propia clave efímera y sus propios tokens, sin necesitar un emisor externo. No guardar ni compartir tokens en capturas o bitácoras.
-
-Express: `POST http://127.0.0.1:3001/pedidos`, cabeceras `Authorization: Bearer <token local>` y `Content-Type: application/json`. A través del proxy Vite: `/api/pedidos`. Body de ejemplo: `{"cooperativa_id":1,"items":[{"producto_id":7,"cantidad":2}]}`.
-
-La configuración JWT se consulta al usar el POST: no se exige para el catálogo previo. Un JWT válido requiere además consultar `usuarios`; usar el POST contra M3 no es una configuración válida de este incremento y no se ha probado. GET /productos mantiene su comportamiento previo, también con stock cero.
+La API valida CSRF primero. Sin la cabecera responde `403 CSRF_INVALIDO`. Con la cabecera y sin una sesión válida responde `401 NO_AUTENTICADO`. Evitá incluir cookies o credenciales en capturas y bitácoras.

@@ -26,7 +26,7 @@ const items = [{ id: 1, pedido_id: 12, producto_id: 8, cantidad: 1, precio_unita
 
 function sesion(rol: Rol): Sesion {
   return {
-    token: `jwt-test-${rol}`, expires_in: 3600,
+    expires_in: 3600,
     usuario: { id: 5, rol, cooperativa_id: rol === 'cooperativa' ? 1 : null },
   };
 }
@@ -39,7 +39,9 @@ function montar(ruta: string, rol?: Rol) {
   window.history.replaceState(null, '', ruta);
   const store = crearStore();
   if (rol) store.dispatch(guardarSesion(sesion(rol)));
-  render(<Provider store={store}><ThemeProvider theme={temaFeria}><App /></ThemeProvider></Provider>);
+  render(<Provider store={store}><ThemeProvider theme={temaFeria}><App /></ThemeProvider></Provider>, {
+    reactStrictMode: true,
+  });
   return store;
 }
 
@@ -48,6 +50,7 @@ function simularApi(responder: (ruta: string, metodo: string, solicitud: Request
     const solicitud = entrada instanceof Request ? entrada
       : new Request(new URL(String(entrada), window.location.origin), opciones);
     const url = new URL(solicitud.url);
+    if (solicitud.method !== 'GET') expect(solicitud.headers.get('X-Feria-CSRF')).toBe('1');
     return Promise.resolve(responder(url.pathname + url.search, solicitud.method, solicitud));
   });
 }
@@ -58,8 +61,9 @@ function completarIngreso() {
   fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 }
 
-function simularCatalogo() {
+function simularCatalogo(rol?: Rol) {
   simularApi((ruta) => {
+    if (ruta === '/api/auth/me') return rol ? respuesta(sesion(rol)) : respuesta({}, 401);
     if (ruta === '/api/cooperativas') return respuesta([cooperativa, otraCooperativa]);
     if (ruta === '/api/productos?cooperativaId=1&pagina=1') return respuesta([producto, productoAgotado]);
     if (ruta === '/api/productos?cooperativaId=2&pagina=1') return respuesta([productoOtraCooperativa]);
@@ -73,9 +77,38 @@ beforeEach(() => {
 });
 
 describe('frontend del MVP con respuestas HTTP controladas', () => {
-  it('protege rutas, muestra credenciales incorrectas y usa el token solo después del login', async () => {
+  it('recupera el menú del catálogo al recargar sin mostrar Ingresar', async () => {
+    simularCatalogo('cooperativa');
+    const store = montar('/');
+    expect(screen.getByRole('status').textContent).toContain('Verificando');
+    expect(screen.queryByText('Ingresar')).toBeNull();
+    expect(await screen.findByRole('link', { name: 'Ventas' })).toBeDefined();
+    const consultas = fetchSimulado.mock.calls.filter(([url]) => url === '/api/auth/me');
+    expect(consultas).toHaveLength(1);
+    expect(store.getState().sesion.actual).not.toHaveProperty('token');
+    expect(screen.queryByText('Ingresar')).toBeNull();
+  });
+
+  it('reintenta la verificación tras un fallo y conserva la ruta privada sin pedir login', async () => {
+    let intentos = 0;
+    simularApi((ruta) => {
+      if (ruta === '/api/auth/me') return ++intentos === 1 ? respuesta({}, 503) : respuesta(sesion('consumidor'));
+      if (ruta === '/api/pedidos') return respuesta([]);
+      throw Error(ruta);
+    });
+    montar('/mis-pedidos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText(/Tus pedidos aparecerán/)).toBeDefined();
+    expect(intentos).toBe(2);
+    expect(window.location.pathname).toBe('/mis-pedidos');
+    expect(screen.queryByText('Ingresar')).toBeNull();
+  });
+
+  it('protege rutas, muestra credenciales incorrectas y usa la cookie después del login', async () => {
     let ingresos = 0;
     simularApi((ruta, metodo, solicitud) => {
+      if (ruta === '/api/auth/me') return respuesta({}, 401);
+      if (ruta === '/api/auth/logout' && metodo === 'POST') return new Response(null, { status: 204 });
       if (ruta.endsWith('/auth/login') && metodo === 'POST') {
         expect(solicitud.headers.has('authorization')).toBe(false);
         ++ingresos;
@@ -83,15 +116,16 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
           : respuesta(sesion('consumidor'));
       }
       if (ruta === '/api/pedidos') {
-        expect(solicitud.headers.get('authorization')).toBe('Bearer jwt-test-consumidor');
+        expect(solicitud.headers.has('authorization')).toBe(false);
+        expect(solicitud.credentials).toBe('same-origin');
         return respuesta([]);
       }
       if (ruta === '/api/cooperativas') return respuesta([]);
       throw Error(`Ruta inesperada: ${ruta}`);
     });
     const store = montar('/cooperativa/productos');
-    expect(screen.getByRole('heading', { name: 'Ingresar' })).toBeDefined();
-    expect(fetchSimulado).not.toHaveBeenCalled();
+    expect(await screen.findByRole('heading', { name: 'Ingresar' })).toBeDefined();
+    expect(fetchSimulado).toHaveBeenCalledTimes(1);
     completarIngreso();
     expect(await screen.findByText('Correo o contraseña inválidos')).toBeDefined();
     completarIngreso();
@@ -100,8 +134,17 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     expect(window.location.pathname).toBe('/mis-pedidos');
     expect(screen.queryByRole('link', { name: 'Ventas' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
-    expect(store.getState().sesion.actual).toBeNull();
+    await waitFor(() => expect(store.getState().sesion.actual).toBeNull());
     expect(window.location.pathname).toBe('/');
+  });
+
+  it('avisa si el servidor no pudo cerrar la sesión y permite reintentar', async () => {
+    simularApi((ruta) => ruta === '/api/auth/logout' ? respuesta({}, 503) : respuesta([]));
+    const store = montar('/mis-pedidos', 'consumidor');
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    expect(await screen.findByText(/No se pudo cerrar la sesión/)).toBeDefined();
+    expect(store.getState().sesion.actual?.usuario.rol).toBe('consumidor');
+    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toHaveProperty('disabled', false);
   });
 
   it('cierra una sesión rechazada con 401 y conserva el destino privado al pedir ingreso', async () => {
@@ -245,8 +288,11 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
 
   it('muestra solo la transición válida y aplica el filtro de ventas sin perder precisión', async () => {
     let pedido = { ...resumen, items };
+    const otroRecibido = { ...resumen, id: 11 };
     simularApi(async (ruta, metodo, solicitud) => {
-      if (ruta === '/api/pedidos') return respuesta([pedido]);
+      if (ruta === '/api/pedidos') {
+        return respuesta(pedido.estado === 'recibido' ? [pedido, otroRecibido] : [otroRecibido, pedido]);
+      }
       if (ruta === '/api/pedidos/12') return respuesta(pedido);
       if (ruta === '/api/cooperativa/productos') return respuesta([{ ...producto, activo: true }]);
       if (ruta === '/api/pedidos/12/estado' && metodo === 'PATCH') {
@@ -261,7 +307,10 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
       throw Error(`Ruta inesperada: ${ruta}`);
     });
     montar('/cooperativa/pedidos', 'cooperativa');
-    fireEvent.click(await screen.findByRole('button', { name: 'Ver pedido #12' }));
+    const verPedido = await screen.findByRole('button', { name: 'Ver pedido #12' });
+    const titulosPedidos = () => screen.getAllByRole('heading', { name: /^Pedido #/ }).map((titulo) => titulo.textContent);
+    expect(titulosPedidos()).toEqual(['Pedido #12', 'Pedido #11']);
+    fireEvent.click(verPedido);
     expect(screen.queryByRole('button', { name: 'Marcar entregado' })).toBeNull();
     fireEvent.click(await screen.findByRole('button', { name: 'Marcar preparado' }));
     const entregar = await screen.findByRole('button', { name: 'Marcar entregado' });
@@ -271,6 +320,7 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     expect(await within(dialogo).findByText('Entregado')).toBeDefined();
     expect(within(dialogo).queryByRole('button', { name: /marcar/i })).toBeNull();
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Cerrar' }));
+    await waitFor(() => expect(titulosPedidos()).toEqual(['Pedido #11', 'Pedido #12']));
     fireEvent.click(await screen.findByRole('link', { name: 'Ventas' }));
     expect(await screen.findByText('Maíz morado')).toBeDefined();
     expect(screen.getByRole('cell', { name: /9\.007\.199\.254\.740\.993,01/ })).toBeDefined();

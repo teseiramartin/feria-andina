@@ -53,30 +53,32 @@ afterAll(async () => {
 
 async function autenticarComo(tipo: keyof typeof cuentas): Promise<string> {
   const { correo, ...usuario } = cuentas[tipo];
-  const respuesta = await request(app).post('/auth/login').send({ correo, contrasena });
+  const respuesta = await request(app).post('/auth/login').set('X-Feria-CSRF', '1').send({ correo, contrasena });
   expect(respuesta.status).toBe(200);
   expect(respuesta.body.usuario).toEqual(usuario);
-  return (respuesta.body as { token: string }).token;
+  const [cookie] = respuesta.get('Set-Cookie') ?? [];
+  if (!cookie) throw new Error('Falta la cookie de sesión');
+  return cookie.split(';')[0]!;
 }
 
-function autorizar(solicitud: request.Test, token: string): request.Test {
-  return solicitud.auth(token, { type: 'bearer' });
+function autorizar(solicitud: request.Test, cookie: string): request.Test {
+  return solicitud.set('Cookie', cookie).set('X-Feria-CSRF', '1');
 }
 
-async function crearBorrador(token: string, cantidad = 1): Promise<number> {
-  const respuesta = await autorizar(request(app).post('/pedidos'), token)
+async function crearBorrador(cookie: string, cantidad = 1): Promise<number> {
+  const respuesta = await autorizar(request(app).post('/pedidos'), cookie)
     .send({ cooperativa_id: 1, items: [{ producto_id: 7, cantidad }] });
   expect(respuesta.status).toBe(201);
   expect(respuesta.body.estado).toBe('pendiente');
   return (respuesta.body as { id: number }).id;
 }
 
-function confirmar(id: number, token: string): request.Test {
-  return autorizar(request(app).post(`/pedidos/${id}/confirmacion`), token);
+function confirmar(id: number, cookie: string): request.Test {
+  return autorizar(request(app).post(`/pedidos/${id}/confirmacion`), cookie);
 }
 
-function cambiarEstado(id: number, estado: string, token: string): request.Test {
-  return autorizar(request(app).patch(`/pedidos/${id}/estado`), token).send({ estado });
+function cambiarEstado(id: number, estado: string, cookie: string): request.Test {
+  return autorizar(request(app).patch(`/pedidos/${id}/estado`), cookie).send({ estado });
 }
 
 async function stockActual(): Promise<number | undefined> {
@@ -85,14 +87,27 @@ async function stockActual(): Promise<number | undefined> {
 }
 
 describe('RF1–RF5 con PostgreSQL real, sin mocks', () => {
+  it('recupera la sesión con la cookie del navegador y deja de reconocerla al salir', async () => {
+    const navegador = request.agent(app);
+    const { correo, ...usuario } = cuentas.comprador;
+    const ingreso = await navegador.post('/auth/login').set('X-Feria-CSRF', '1').send({ correo, contrasena }).expect(200);
+    expect(ingreso.body).not.toHaveProperty('token');
+    const sesion = await navegador.get('/auth/me').expect(200);
+    expect(sesion.body.usuario).toEqual(usuario);
+    await navegador.post('/auth/logout').expect(403);
+    await navegador.get('/auth/me').expect(200);
+    await navegador.post('/auth/logout').set('X-Feria-CSRF', '1').expect(204);
+    await navegador.get('/auth/me').expect(401);
+  });
+
   it('autentica los dos roles y da el mismo error para contraseña incorrecta, cuenta desconocida y deshabilitada', async () => {
     await autenticarComo('comprador');
     await autenticarComo('cooperativa');
-    const incorrecta = await request(app).post('/auth/login')
+    const incorrecta = await request(app).post('/auth/login').set('X-Feria-CSRF', '1')
       .send({ correo: cuentas.comprador.correo, contrasena: randomBytes(18).toString('hex') });
-    const desconocida = await request(app).post('/auth/login').send({ correo: 'nadie@example.test', contrasena });
+    const desconocida = await request(app).post('/auth/login').set('X-Feria-CSRF', '1').send({ correo: 'nadie@example.test', contrasena });
     await pool.query('UPDATE usuarios SET habilitado = false WHERE id = 1');
-    const deshabilitada = await request(app).post('/auth/login').send({ correo: cuentas.comprador.correo, contrasena });
+    const deshabilitada = await request(app).post('/auth/login').set('X-Feria-CSRF', '1').send({ correo: cuentas.comprador.correo, contrasena });
     expect([incorrecta.status, desconocida.status, deshabilitada.status]).toEqual([401, 401, 401]);
     expect(incorrecta.body).toEqual(desconocida.body);
     expect(deshabilitada.body).toEqual(desconocida.body);
@@ -162,6 +177,34 @@ describe('RF1–RF5 con PostgreSQL real, sin mocks', () => {
     expect(entregado.body).toMatchObject({ estado: 'entregado', fecha_entrega: expect.any(String) });
     expect((await cambiarEstado(id, 'entregado', cooperativa)).status).toBe(409);
     expect((await autorizar(request(app).get(`/pedidos/${id}`), comprador)).body).toEqual(entregado.body);
+  });
+
+  it('ordena la bandeja propia por estado visible, creación e ID y mantiene el historial del comprador', async () => {
+    const cooperativa = await autenticarComo('cooperativa');
+    const comprador = await autenticarComo('comprador');
+    await pool.query(`
+      INSERT INTO pedidos (id, consumidor_id, cooperativa_id, estado, total, fecha_creacion) VALUES
+        (11, 1, 1, 'confirmado',     1, '2026-12-02T10:00Z'),
+        (12, 1, 1, 'recibido',       1, '2026-12-02T10:00Z'),
+        (13, 1, 1, 'en_preparacion', 1, '2026-12-01T10:00Z'),
+        (14, 1, 1, 'preparado',      1, '2026-12-03T10:00Z'),
+        (15, 1, 1, 'entregado',      1, '2026-12-04T10:00Z'),
+        (16, 1, 2, 'recibido',       1, '2026-12-05T10:00Z'),
+        (17, 4, 1, 'preparado',      1, '2026-12-01T10:00Z'),
+        (18, 1, 1, 'pendiente',      1, '2026-12-06T10:00Z')
+    `);
+
+    async function listarIds(cookie: string): Promise<number[]> {
+      const respuesta = await autorizar(request(app).get('/pedidos'), cookie).expect(200);
+      return (respuesta.body as { id: number }[]).map((pedido) => pedido.id);
+    }
+
+    expect(await listarIds(cooperativa)).toEqual([12, 11, 13, 14, 17, 15]);
+    await cambiarEstado(12, 'preparado', cooperativa).expect(200);
+    expect(await listarIds(cooperativa)).toEqual([11, 13, 14, 12, 17, 15]);
+    await cambiarEstado(12, 'entregado', cooperativa).expect(200);
+    expect(await listarIds(cooperativa)).toEqual([11, 13, 14, 17, 15, 12]);
+    expect(await listarIds(comprador)).toEqual([18, 16, 15, 14, 12, 11, 13]);
   });
 
   it('solo permite una confirmación concurrente sobre la última unidad', async () => {

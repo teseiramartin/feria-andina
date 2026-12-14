@@ -12,12 +12,11 @@ export interface EntradaLogin {
 }
 
 export interface Sesion {
-  token: string;
   expires_in: number;
   usuario: UsuarioAutenticado;
 }
 
 export type ManejadorApi<Respuesta = unknown, Datos extends object = object> = RequestHandler<
   Record<string, string>, Respuesta, unknown, Record<string, unknown>,
-  { usuario: UsuarioAutenticado; cooperativaId: number; errorEstructurado: boolean } & Datos
+  { usuario: UsuarioAutenticado; expiresIn: number; cooperativaId: number; errorEstructurado: boolean } & Datos
 >;
