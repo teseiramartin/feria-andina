@@ -11,7 +11,7 @@ import { consultar } from '../src/config/basedatos.js';
 const consulta = vi.mocked(consultar);
 const contrasena = randomBytes(18).toString('hex');
 const correo = 'cooperativa@example.test';
-const usuarioCooperativa = { id: 2, rol: 'cooperativa', cooperativa_id: 21 };
+const usuarioCooperativa = { id: 2, nombre: 'Sol de la Puna', rol: 'cooperativa', cooperativa_id: 21 };
 
 beforeEach(() => {
   consulta.mockReset();
@@ -37,11 +37,12 @@ async function loginCooperativa(): Promise<string> {
 describe('Contratos HTTP del MVP con persistencia simulada', () => {
   it('restaura el usuario vigente sin renovar el JWT y elimina la cookie al salir', async () => {
     const cookie = await loginCooperativa();
-    consulta.mockResolvedValueOnce([{ ...usuarioCooperativa, cooperativa_id: 22 }]);
+    const vigente = { ...usuarioCooperativa, nombre: 'Raíces Andinas', cooperativa_id: 22 };
+    consulta.mockResolvedValueOnce([vigente]);
     const actual = await request(app).get('/auth/me').set('Cookie', cookie).expect(200);
     expect(actual.headers['cache-control']).toBe('no-store');
     expect(actual.headers['set-cookie']).toBeUndefined();
-    expect(actual.body).toEqual({ usuario: { ...usuarioCooperativa, cooperativa_id: 22 }, expires_in: expect.any(Number) });
+    expect(actual.body).toEqual({ usuario: vigente, expires_in: expect.any(Number) });
     expect(actual.body.expires_in).toBeGreaterThan(0);
     expect(actual.body.expires_in).toBeLessThanOrEqual(3600);
     const salida = await request(app).post('/auth/logout').set('Cookie', cookie).set('X-Feria-CSRF', '1').expect(204);

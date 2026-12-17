@@ -34,8 +34,9 @@ Estos pasos preparan una **instancia con nombres de bases y roles disponibles**.
 | 1 | `template1` | Ejecutá [preparación](docs/postgresql-m4-preparacion.sql) **sentencia por sentencia**, con autocommit. Crea dos roles y dos bases. Detenete ante cualquier error. |
 | 2 | Servidor | En las propiedades de los roles de inicio de sesión, asigná contraseñas distintas a `feria_andina_m4_app` y `feria_andina_m4_pruebas`. |
 | 3 | `feria_andina_m4` y `feria_andina_m4_test` | Abrí una conexión a cada base. En cada una ejecutá primero [001](docs/postgresql-m4-001.sql) y después [002](docs/postgresql-m6-002.sql), cada archivo completo y una sola vez. |
-| 4 | Solo `feria_andina_m4_test` | Ejecutá [marcador y permisos de pruebas](docs/postgresql-m4-test.sql). |
-| 5 | Solo `feria_andina_m4` vacía | Ejecutá [datos de ejemplo](docs/postgresql-m4-datos.sql) para cargar la cooperativa, los dos usuarios y los productos del recorrido. |
+| 4 | Solo `feria_andina_m4` vacía | Ejecutá [datos de ejemplo](docs/postgresql-m4-datos.sql) antes de la migración 003 para cargar la cooperativa, los dos usuarios y los productos del recorrido. |
+| 5 | `feria_andina_m4` y `feria_andina_m4_test` | Ejecutá [003](docs/postgresql-003-nombre.sql) en ambas bases para asignar un nombre visible a cada cuenta. |
+| 6 | Solo `feria_andina_m4_test` | Ejecutá [marcador y permisos de pruebas](docs/postgresql-m4-test.sql). |
 
 ### Habilitar las cuentas del MVP
 
@@ -46,7 +47,7 @@ Los usuarios de ejemplo todavía no tienen correo ni contraseña. Desde la raíz
 | Comprador | `consumidor` | `1` | El bloque no lo pide |
 | Cooperativa | `cooperativa` | `2` | `1` |
 
-Elegí un correo distinto para cada cuenta y contraseñas de 12 a 72 bytes. Guardá esos datos para ingresar en la web. Cuando veas **Cuenta provisionada** para ambos roles, continuá aquí.
+Elegí un nombre visible, un correo distinto para cada cuenta y contraseñas de 12 a 72 bytes. Guardá esos datos para ingresar en la web. Cuando veas **Cuenta provisionada** para ambos roles, continuá aquí.
 
 ## Configuración del entorno
 
@@ -124,7 +125,7 @@ Usá `npm --prefix web run check` para ejecutar las cuatro verificaciones de la 
 
 ### Configuración local de integración del backend
 
-**La integración borra y repone los datos de prueba y crea y elimina un trigger.** Usá exclusivamente `feria_andina_m4_test` con las migraciones 001 y 002 y el marcador del [paso de PostgreSQL](#postgresql-esquema-y-datos-de-ejemplo).
+**La integración borra y repone los datos de prueba y crea y elimina un trigger.** Usá exclusivamente `feria_andina_m4_test` con las migraciones 001, 002 y 003 y el marcador del [paso de PostgreSQL](#postgresql-esquema-y-datos-de-ejemplo).
 
 Copiá la [plantilla de pruebas](api/.env.test.example) sin sobrescribir tu configuración.
 

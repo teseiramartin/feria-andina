@@ -674,9 +674,15 @@ components:
         expires_in: { type: integer, minimum: 1, maximum: 3600 }
         usuario:
           type: object
-          required: [id, rol, cooperativa_id]
+          additionalProperties: false
+          required: [id, nombre, rol, cooperativa_id]
           properties:
             id: { $ref: '#/components/schemas/Identificador' }
+            nombre:
+              type: string
+              minLength: 1
+              pattern: '\S'
+              description: Nombre visible de la cuenta, actualizado al consultar la sesión.
             rol: { type: string, enum: [consumidor, cooperativa] }
             cooperativa_id:
               oneOf:

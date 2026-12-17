@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button, Container, Drawer, IconButton, Stack, SvgIcon, Typography, useMediaQuery } from '@mui/material';
+import { useAppSelector } from '../../hooks/useAppSelector';
 import { Enlace } from '../common/Enlace';
 import type { Rol } from '../../types/sesion';
 import estilos from './Encabezado.module.css';
@@ -42,8 +43,10 @@ export function Encabezado(props: Props) {
 }
 
 function Navegacion({ ruta, rol, opciones, saliendo, salir, cerrar }: Props & { cerrar?: () => void }) {
+  const nombre = useAppSelector((estado) => estado.sesion.actual?.usuario.nombre);
   return (
     <nav className={cerrar ? estilos.vertical : estilos.horizontal} aria-label="Navegación principal">
+      {nombre && <span className={estilos.cuenta} title={nombre}>{nombre}</span>}
       {(rol || cerrar) && <Button component={Enlace} href="/" onClick={cerrar}
         aria-current={ruta === '/' ? 'page' : undefined}>Catálogo</Button>}
       {opciones.map((item) => (
