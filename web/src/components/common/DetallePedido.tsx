@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useRef, useState, type FormEvent } from 'react';
 import {
   Alert, Box, Button, Drawer, IconButton, Portal, Stack, SvgIcon, Typography, useMediaQuery,
 } from '@mui/material';
@@ -8,7 +8,7 @@ import { useConfirmarPedido } from '../../hooks/useConfirmarPedido';
 import { useCrearPedidoMutation } from '../../services/feriaApi';
 import { codigoApi, estadoApi, mensajeApi } from '../../services/erroresApi';
 import { editarCantidad, guardarBorrador, vaciarCarrito, iniciarEnvio, finalizarEnvio, seleccionarEnviandoPedido } from '../../store/slices/carritoSlice';
-import { cargarProductos } from '../../store/slices/catalogoSlice';
+import { actualizarCatalogo } from '../../store/slices/catalogoSlice';
 import type { PedidoConsultado } from '../../types/pedido';
 import { navegar } from '../../hooks/useRuta';
 import { Enlace } from './Enlace';
@@ -17,21 +17,21 @@ import { formatearPrecio } from './formatoPrecio';
 export function DetallePedido({ integrado, cerrar }: { integrado: boolean; cerrar: () => void }) {
   const enviando = useAppSelector(seleccionarEnviandoPedido);
   const reducido = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const titulo = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (integrado) titulo.current?.focus({ preventScroll: true });
+  const enfocarTitulo = useCallback((titulo: HTMLHeadingElement | null) => {
+    if (integrado) titulo?.focus({ preventScroll: true });
   }, [integrado]);
   const [error, setError] = useState('');
   const [pedido, setPedido] = useState<PedidoConsultado>();
   const solicitudEnCurso = useRef(false);
   const { cooperativa, lineas, borrador } = useAppSelector((estado) => estado.carrito);
   const usuario = useAppSelector((estado) => estado.sesion.actual?.usuario);
-  const consultaCatalogo = useAppSelector((estado) => estado.catalogo.consulta);
   const despachar = useAppDispatch();
   const [crearPedido] = useCrearPedidoMutation();
   const confirmarPedido = useConfirmarPedido();
   const excedeStock = lineas.some(({ cantidad, producto }) => cantidad > producto.stock);
   const totalEstimado = lineas.reduce((total, linea) => total + Math.round(linea.producto.precio * 100) * linea.cantidad, 0) / 100;
+
+  if (pedido && lineas.length > 0) setPedido(undefined);
 
   async function confirmar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -50,11 +50,11 @@ export function DetallePedido({ integrado, cerrar }: { integrado: boolean; cerra
         despachar(guardarBorrador({ id, usuarioId: usuario.id }));
       }
       const resultado = await confirmarPedido(id);
-      setPedido(resultado);
       despachar(vaciarCarrito());
+      setPedido(resultado);
     } catch (causa: unknown) {
       if (codigoApi(causa) === 'STOCK_INSUFICIENTE') {
-        if (id === undefined && consultaCatalogo) void despachar(cargarProductos(consultaCatalogo));
+        if (id === undefined) despachar(actualizarCatalogo());
         setError('El stock cambió. Revisá las cantidades o quitá un producto antes de confirmar.');
       } else if (estadoApi(causa) === 401) {
         setError('Tu sesión venció. Ingresá de nuevo para continuar.');
@@ -86,7 +86,7 @@ export function DetallePedido({ integrado, cerrar }: { integrado: boolean; cerra
     <Box id="panel-pedido" sx={{ p: 2, overflowWrap: 'anywhere' }}
       onKeyDown={(evento) => { if (integrado && evento.key === 'Escape') salir(); }}>
       <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-        <Typography component="h2" variant="h3" id="titulo-detalle-pedido" tabIndex={-1} ref={titulo}>
+        <Typography component="h2" variant="h3" id="titulo-detalle-pedido" tabIndex={-1} ref={enfocarTitulo}>
           {pedido ? 'Pedido confirmado' : 'Tu pedido'}
         </Typography>
         <IconButton aria-label="Cerrar pedido" onClick={salir} disabled={enviando} sx={{ width: 44, height: 44 }}>

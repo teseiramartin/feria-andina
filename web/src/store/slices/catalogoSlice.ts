@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { obtenerProductos } from '../../services/productos.service';
+import type { AppDispatch, RootState } from '..';
 import type { ConsultaCatalogo, Producto } from '../../types/producto';
 
 interface EstadoCatalogo {
@@ -24,6 +25,12 @@ export const cargarProductos = createAsyncThunk<
     return rejectWithValue(error instanceof Error ? error.message : 'No se pudo cargar el catálogo');
   }
 });
+
+// Durante la confirmación se puede cambiar de página o cooperativa en el catálogo.
+export const actualizarCatalogo = () => (despachar: AppDispatch, obtenerEstado: () => RootState) => {
+  const { consulta } = obtenerEstado().catalogo;
+  if (consulta) void despachar(cargarProductos(consulta));
+};
 
 const catalogoSlice = createSlice({
   name: 'catalogo',

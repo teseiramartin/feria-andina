@@ -8,9 +8,9 @@ export function crearStore() {
   const eventos = createListenerMiddleware();
   eventos.startListening({
     matcher: isAnyOf(cerrarSesion, expirarSesion),
-    effect: (accion, contexto) => {
+    effect: (_accion, contexto) => {
       contexto.dispatch(feriaApi.util.resetApiState());
-      if (cerrarSesion.match(accion)) contexto.dispatch(vaciarCarrito());
+      contexto.dispatch(vaciarCarrito());
     },
   });
   return configureStore({
