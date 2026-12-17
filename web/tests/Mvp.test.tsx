@@ -6,7 +6,7 @@ import { App } from '../src/App';
 import { formatearImporteExacto } from '../src/components/common/formatoPrecio';
 import { crearStore } from '../src/store';
 import { agregarProducto, editarCantidad } from '../src/store/slices/carritoSlice';
-import { guardarSesion } from '../src/store/slices/sesionSlice';
+import { expirarSesion, guardarSesion } from '../src/store/slices/sesionSlice';
 import { temaFeria } from '../src/theme/feria';
 import { MAXIMO_PRODUCTOS_PEDIDO } from '../src/types/pedido';
 import type { Rol, Sesion } from '../src/types/sesion';
@@ -181,6 +181,14 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     expect(window.location.pathname).toBe('/cooperativa/ventas');
   });
 
+  it('separa el pedido de una sesión vencida del siguiente comprador', () => {
+    const store = crearStore();
+    store.dispatch(guardarSesion(sesion('consumidor')));
+    store.dispatch(agregarProducto({ cooperativa, producto }));
+    store.dispatch(expirarSesion());
+    expect(store.getState().carrito.lineas).toHaveLength(0);
+  });
+
   it('acepta un carrito de una sola cooperativa y respeta el tope de stock', () => {
     const store = crearStore();
     store.dispatch(agregarProducto({ cooperativa, producto }));
@@ -258,6 +266,7 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Carrito, 0 unidades' }));
     const panel = within(screen.getByRole('complementary', { name: 'Tu pedido' }));
     expect(await panel.findByText('Volver al catálogo')).toBeDefined();
+    expect(document.activeElement).toBe(panel.getByRole('heading', { name: 'Tu pedido' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(agregar);
     fireEvent.click(agregar);
@@ -266,9 +275,36 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     fireEvent.click(panel.getByRole('button', { name: /Reducir cantidad/ }));
     expect(screen.getByRole('button', { name: 'Carrito, 1 unidad' })).toBeDefined();
     fireEvent.click(panel.getByRole('button', { name: /Quitar Maíz/ }));
-    fireEvent.click(panel.getByRole('button', { name: 'Cerrar pedido' }));
+    fireEvent.keyDown(panel.getByRole('heading', { name: 'Tu pedido' }), { key: 'Escape' });
     expect(screen.queryByRole('complementary')).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Carrito, 0 unidades' }));
+  });
+
+  it('respeta la cooperativa elegida durante la confirmación y permite iniciar otro pedido en el lateral', async () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      media, matches: media.includes('min-width'), addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }));
+    let confirmar!: (respuesta: Response) => void;
+    const pendiente = new Promise<Response>((resolver) => { confirmar = resolver; });
+    simularApi((ruta) => {
+      if (ruta === '/api/cooperativas') return respuesta([cooperativa, otraCooperativa]);
+      if (ruta === '/api/productos?cooperativaId=1&pagina=1') return respuesta([producto]);
+      if (ruta === '/api/productos?cooperativaId=2&pagina=1') return respuesta([productoOtraCooperativa]);
+      if (ruta === '/api/pedidos') return respuesta({ ...resumen, estado: 'pendiente', items }, 201);
+      if (ruta === '/api/pedidos/12/confirmacion') return pendiente;
+      throw Error(ruta);
+    });
+    montar('/', 'consumidor');
+    fireEvent.click(await screen.findByRole('button', { name: /Agregar Maíz/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Carrito, 1 unidad' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar pedido' }));
+    fireEvent.change(screen.getByLabelText('Cooperativa'), { target: { value: String(otraCooperativa.id) } });
+    expect(await screen.findByRole('button', { name: /Agregar Sal/ })).toHaveProperty('disabled', true);
+    confirmar(respuesta({ ...resumen, items }));
+    expect(await screen.findByRole('heading', { name: 'Pedido confirmado' })).toBeDefined();
+    fireEvent.click(await screen.findByRole('button', { name: /Agregar Sal/ }));
+    expect(screen.getByRole('button', { name: /Quitar Sal/ })).toBeDefined();
+    expect(screen.queryByRole('heading', { name: 'Pedido confirmado' })).toBeNull();
   });
 
   it('conserva las líneas al ir al ingreso y reabre el panel al volver como comprador', async () => {
