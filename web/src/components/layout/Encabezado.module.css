@@ -1,0 +1,64 @@
+:global(html) {
+  scroll-padding-top: calc(var(--alto-encabezado, 4.25rem) + 0.75rem);
+}
+
+.encabezado {
+  position: sticky;
+  top: 0;
+  z-index: var(--mui-zIndex-appBar, 1100);
+  background: var(--mui-palette-background-paper);
+  border-bottom: 1px solid var(--mui-palette-divider);
+}
+
+.encabezado .interior, .horizontal {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.encabezado .interior {
+  min-height: 4.25rem;
+  gap: 0.25rem 1rem;
+  padding-block: 0.35rem;
+}
+
+.marca {
+  font: 700 1.45rem Georgia, Cambria, serif;
+  text-decoration: none;
+  color: var(--mui-palette-primary-main);
+}
+
+.horizontal {
+  margin-left: auto;
+  gap: 0.25rem;
+}
+
+.vertical {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.vertical :global(.MuiButton-root) {
+  justify-content: flex-start;
+  padding-inline: 1rem;
+}
+
+.horizontal [aria-current], .vertical [aria-current] {
+  background-color: #efe9d8;
+}
+
+.encabezado :global(.MuiIconButton-root), :global(#menu-movil .MuiIconButton-root) {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+@media (max-width: 959px) {
+  .encabezado .interior {
+    min-height: 3.75rem;
+    display: grid;
+    grid-template-columns: 44px 1fr 44px;
+    gap: 0.25rem;
+    justify-items: center;
+  }
+  .marca { font-size: 1.3rem; }
+}

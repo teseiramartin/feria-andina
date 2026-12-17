@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Button, Container, Stack, Typography } from '@mui/material';
+import { Encabezado } from './components/layout/Encabezado';
 import { Enlace } from './components/common/Enlace';
 import { useAppDispatch } from './hooks/useAppDispatch';
 import { useAppSelector } from './hooks/useAppSelector';
@@ -115,22 +116,8 @@ export function App() {
   return (
     <>
       <a href="#contenido-principal" className={estilos.salto}>Saltar al contenido</a>
-      <header className={estilos.encabezado}>
-        <Container className={estilos.encabezadoInterior}>
-          <Enlace href="/" className={estilos.marca}>Feria Andina</Enlace>
-          <nav className={estilos.navegacion} aria-label="Navegación principal">
-            {rol && <Button component={Enlace} href="/" aria-current={ruta === '/' ? 'page' : undefined}>Catálogo</Button>}
-            {rutasPrivadas.filter((item) => item.rol === rol).map((item) => (
-              <Button key={item.ruta} component={Enlace} href={item.ruta}
-                aria-current={ruta === item.ruta ? 'page' : undefined} variant={ruta === item.ruta ? 'outlined' : 'text'}>
-                {item.etiqueta}
-              </Button>
-            ))}
-            {rol ? <Button disabled={salida === 'enviando'} onClick={salir} color="secondary">Cerrar sesión</Button>
-              : <Button component={Enlace} href="/ingresar" variant={ruta === '/ingresar' ? 'text' : 'outlined'}>Ingresar</Button>}
-          </nav>
-        </Container>
-      </header>
+      <Encabezado ruta={ruta} rol={rol} opciones={rutasPrivadas.filter((item) => item.rol === rol)}
+        saliendo={salida === 'enviando'} salir={salir} />
       {rol && salida === 'error' && <Alert severity="error">No se pudo cerrar la sesión. Volvé a intentarlo.</Alert>}
       <main id="contenido-principal" ref={principal} tabIndex={-1} className={estilos.principal}>
         <Suspense fallback={<Container className={estilos.contenido}>
