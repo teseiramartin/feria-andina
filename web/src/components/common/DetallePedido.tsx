@@ -1,20 +1,26 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography,
+  Alert, Box, Button, Drawer, IconButton, Portal, Stack, SvgIcon, Typography, useMediaQuery,
 } from '@mui/material';
 import { useAppSelector } from '../../hooks/useAppSelector';
 import { useAppDispatch } from '../../hooks/useAppDispatch';
 import { useConfirmarPedido } from '../../hooks/useConfirmarPedido';
 import { useCrearPedidoMutation } from '../../services/feriaApi';
 import { codigoApi, estadoApi, mensajeApi } from '../../services/erroresApi';
-import { editarCantidad, guardarBorrador, vaciarCarrito } from '../../store/slices/carritoSlice';
+import { editarCantidad, guardarBorrador, vaciarCarrito, iniciarEnvio, finalizarEnvio, seleccionarEnviandoPedido } from '../../store/slices/carritoSlice';
 import { cargarProductos } from '../../store/slices/catalogoSlice';
 import type { PedidoConsultado } from '../../types/pedido';
+import { navegar } from '../../hooks/useRuta';
 import { Enlace } from './Enlace';
 import { formatearPrecio } from './formatoPrecio';
 
-export function DetallePedido({ cerrar }: { cerrar: () => void }) {
-  const [enviando, setEnviando] = useState(false);
+export function DetallePedido({ integrado, cerrar }: { integrado: boolean; cerrar: () => void }) {
+  const enviando = useAppSelector(seleccionarEnviandoPedido);
+  const reducido = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const titulo = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (integrado) titulo.current?.focus({ preventScroll: true });
+  }, [integrado]);
   const [error, setError] = useState('');
   const [pedido, setPedido] = useState<PedidoConsultado>();
   const solicitudEnCurso = useRef(false);
@@ -29,9 +35,9 @@ export function DetallePedido({ cerrar }: { cerrar: () => void }) {
 
   async function confirmar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (solicitudEnCurso.current || !cooperativa || lineas.length === 0 || excedeStock || usuario?.rol !== 'consumidor') return;
+    if (enviando || solicitudEnCurso.current || !cooperativa || lineas.length === 0 || excedeStock || usuario?.rol !== 'consumidor') return;
     solicitudEnCurso.current = true;
-    setEnviando(true);
+    despachar(iniciarEnvio());
     setError('');
     let id = borrador?.usuarioId === usuario.id ? borrador.id : undefined;
     try {
@@ -60,29 +66,48 @@ export function DetallePedido({ cerrar }: { cerrar: () => void }) {
       }
     } finally {
       solicitudEnCurso.current = false;
-      setEnviando(false);
+      despachar(finalizarEnvio());
     }
   }
 
-  return (
-    <Dialog open onClose={() => { if (!solicitudEnCurso.current) cerrar(); }} fullWidth maxWidth="sm"
-      aria-labelledby="titulo-detalle-pedido">
-      <DialogTitle id="titulo-detalle-pedido">{pedido ? 'Pedido confirmado' : 'Tu pedido'}</DialogTitle>
+  function salir() {
+    if (enviando) return;
+    cerrar();
+    if (integrado) document.getElementById('boton-carrito')?.focus({ preventScroll: true });
+  }
+
+  function volver() {
+    salir();
+    if (window.location.pathname !== '/') navegar('/');
+    else document.getElementById('titulo-catalogo')?.focus();
+  }
+
+  const contenido = (
+    <Box id="panel-pedido" sx={{ p: 2, overflowWrap: 'anywhere' }}
+      onKeyDown={(evento) => { if (integrado && evento.key === 'Escape') salir(); }}>
+      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+        <Typography component="h2" variant="h3" id="titulo-detalle-pedido" tabIndex={-1} ref={titulo}>
+          {pedido ? 'Pedido confirmado' : 'Tu pedido'}
+        </Typography>
+        <IconButton aria-label="Cerrar pedido" onClick={salir} disabled={enviando} sx={{ width: 44, height: 44 }}>
+          <SvgIcon><path d="M5 5l14 14M5 19L19 5" stroke="currentColor" strokeWidth="2" /></SvgIcon>
+        </IconButton>
+      </Stack>
       {pedido ? (
         <>
-          <DialogContent>
+          <Box>
             <Alert severity="success" role="status">
               La cooperativa recibió el pedido #{pedido.id}. Total {formatearPrecio(pedido.total)}.
             </Alert>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={cerrar}>Volver al catálogo</Button>
-            <Button component={Enlace} href="/mis-pedidos" variant="contained">Ver mis pedidos</Button>
-          </DialogActions>
+          </Box>
+          <Stack spacing={1} sx={{ mt: 2 }}>
+            <Button onClick={volver}>Volver al catálogo</Button>
+            <Button component={Enlace} onClick={salir} href="/mis-pedidos" variant="contained">Ver mis pedidos</Button>
+          </Stack>
         </>
       ) : (
         <Box component="form" onSubmit={confirmar} aria-busy={enviando}>
-          <DialogContent dividers>
+          <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 2 }}>
             {cooperativa && <Typography color="text.secondary" sx={{ mb: 2 }}>{cooperativa.nombre}</Typography>}
             {lineas.length === 0 ? <Typography>Agregá un producto desde el catálogo.</Typography> : (
               <>
@@ -113,19 +138,28 @@ export function DetallePedido({ cerrar }: { cerrar: () => void }) {
               </>
             )}
             {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
-          </DialogContent>
-          <DialogActions sx={{ flexWrap: 'wrap' }}>
-            <Button onClick={cerrar} disabled={enviando}>Seguir explorando</Button>
-            {!usuario && lineas.length > 0 && <Button component={Enlace} href="/ingresar?volver=pedido" variant="contained">
+          </Box>
+          <Stack spacing={1} sx={{ mt: 2 }}>
+            {lineas.length === 0
+              ? <Button onClick={volver} variant="outlined">Volver al catálogo</Button>
+              : <Button onClick={salir} disabled={enviando}>Seguir explorando</Button>}
+            {!usuario && lineas.length > 0 && <Button component={Enlace} onClick={salir} href="/ingresar?volver=pedido" variant="contained">
               Ingresar para confirmar
             </Button>}
-            {usuario?.rol === 'consumidor' && <Button type="submit" variant="contained"
+            {usuario?.rol === 'consumidor' && lineas.length > 0 && <Button type="submit" variant="contained"
               disabled={enviando || excedeStock || lineas.length === 0}>
               {enviando ? 'Confirmando…' : 'Confirmar pedido'}
             </Button>}
-          </DialogActions>
+          </Stack>
         </Box>
       )}
-    </Dialog>
+    </Box>
+  );
+
+  return integrado ? <Portal container={() => document.getElementById('espacio-pedido')!}>{contenido}</Portal> : (
+    <Drawer open anchor="right" onClose={salir} transitionDuration={reducido ? 0 : undefined}
+      slotProps={{ paper: { 'aria-labelledby': 'titulo-detalle-pedido', sx: { width: { xs: '100%', sm: '26rem' } } } }}>
+      {contenido}
+    </Drawer>
   );
 }

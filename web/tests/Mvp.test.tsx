@@ -219,6 +219,7 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     expect(await screen.findByText('Stock disponible: 2')).toBeDefined();
     expect(screen.getByText('Sin stock')).toBeDefined();
     expect(screen.queryByRole('button', { name: /Agregar .* al pedido/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Carrito/ })).toBeNull();
   });
 
   it('deshabilita la acción en otra cooperativa mientras hay un pedido en curso', async () => {
@@ -246,6 +247,49 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     expect(boton).toHaveProperty('disabled', true);
   });
 
+  it('integra el carrito sin tapar las tarjetas y cuenta unidades en escritorio', async () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      media, matches: media.includes('min-width'), addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }));
+    simularCatalogo();
+    montar('/', 'consumidor');
+    const agregar = await screen.findByRole('button', { name: 'Agregar Maíz morado al pedido' });
+    fireEvent.click(screen.getByRole('button', { name: 'Carrito, 0 unidades' }));
+    const panel = within(screen.getByRole('complementary', { name: 'Tu pedido' }));
+    expect(await panel.findByText('Volver al catálogo')).toBeDefined();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(agregar);
+    fireEvent.click(agregar);
+    expect(screen.getByRole('button', { name: 'Carrito, 2 unidades' })).toBeDefined();
+    expect(panel.getByText(/Total estimado.*51,00/)).toBeDefined();
+    fireEvent.click(panel.getByRole('button', { name: /Reducir cantidad/ }));
+    expect(screen.getByRole('button', { name: 'Carrito, 1 unidad' })).toBeDefined();
+    fireEvent.click(panel.getByRole('button', { name: /Quitar Maíz/ }));
+    fireEvent.click(panel.getByRole('button', { name: 'Cerrar pedido' }));
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Carrito, 0 unidades' }));
+  });
+
+  it('conserva las líneas al ir al ingreso y reabre el panel al volver como comprador', async () => {
+    simularApi((ruta) => {
+      if (ruta === '/api/auth/me') return respuesta({}, 401);
+      if (ruta === '/api/auth/login') return respuesta(sesion('consumidor'));
+      if (ruta === '/api/cooperativas') return respuesta([cooperativa]);
+      if (ruta.startsWith('/api/productos?')) return respuesta([producto]);
+      throw Error(ruta);
+    });
+    montar('/');
+    fireEvent.click(await screen.findByRole('button', { name: /Agregar Maíz/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Carrito, 1 unidad' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Ingresar para confirmar' }));
+    completarIngreso();
+    const panel = await screen.findByRole('dialog', { name: 'Tu pedido' });
+    expect(within(panel).getByRole('button', { name: 'Confirmar pedido' })).toBeDefined();
+    fireEvent.keyDown(panel, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Carrito, 1 unidad' })).toBeDefined();
+  });
+
   it('reintenta la confirmación sobre el mismo borrador y refresca el catálogo', async () => {
     const llamadas: string[] = [];
     let confirmaciones = 0;
@@ -269,7 +313,7 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     });
     const store = montar('/', 'consumidor');
     fireEvent.click(await screen.findByRole('button', { name: 'Agregar Maíz morado al pedido' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Ver pedido (1)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Carrito, 1 unidad' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar pedido' }));
     expect(await screen.findByText(/El stock cambió/)).toBeDefined();
     expect(store.getState().carrito.borrador?.id).toBe(12);

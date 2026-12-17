@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Container, Drawer, IconButton, Stack, SvgIcon, Typography, useMediaQuery } from '@mui/material';
 import { useAppSelector } from '../../hooks/useAppSelector';
 import { Enlace } from '../common/Enlace';
@@ -9,6 +9,7 @@ interface Props {
   ruta: string;
   rol: Rol | undefined;
   opciones: { ruta: string; etiqueta: string }[];
+  carrito: ReactNode;
   saliendo: boolean;
   salir: () => void;
 }
@@ -37,6 +38,7 @@ export function Encabezado(props: Props) {
         {compacto && <MenuMovil key={props.ruta + props.rol} {...props} />}
         <Enlace href="/" className={estilos.marca}>Feria Andina</Enlace>
         {!compacto && <Navegacion {...props} />}
+        {props.carrito}
       </Container>
     </header>
   );

@@ -4,20 +4,23 @@ import { MAXIMO_PRODUCTOS_PEDIDO, type LineaPedido } from '../../types/pedido';
 import type { Producto } from '../../types/producto';
 
 interface EstadoCarrito {
+  enviando: boolean;
   cooperativa: Cooperativa | null;
   lineas: LineaPedido[];
   borrador: { id: number; usuarioId: number } | null;
 }
 
-const inicial: EstadoCarrito = { cooperativa: null, lineas: [], borrador: null };
+const inicial: EstadoCarrito = { enviando: false, cooperativa: null, lineas: [], borrador: null };
 
 const carritoSlice = createSlice({
   name: 'carrito',
   initialState: inicial,
   reducers: {
+    iniciarEnvio(estado) { estado.enviando = true; },
+    finalizarEnvio(estado) { estado.enviando = false; },
     agregarProducto(estado, { payload }: PayloadAction<{ cooperativa: Cooperativa; producto: Producto }>) {
       const { cooperativa, producto } = payload;
-      if (producto.stock < 1 || (estado.cooperativa && estado.cooperativa.id !== cooperativa.id)) return;
+      if (estado.enviando || producto.stock < 1 || (estado.cooperativa && estado.cooperativa.id !== cooperativa.id)) return;
       const linea = estado.lineas.find((item) => item.producto.id === producto.id);
       if (linea) {
         if (linea.cantidad >= producto.stock) return;
@@ -31,7 +34,7 @@ const carritoSlice = createSlice({
       estado.borrador = null;
     },
     editarCantidad(estado, { payload }: PayloadAction<{ productoId: number; cantidad: number }>) {
-      if (!Number.isInteger(payload.cantidad) || payload.cantidad < 0) return;
+      if (estado.enviando || !Number.isInteger(payload.cantidad) || payload.cantidad < 0) return;
       const indice = estado.lineas.findIndex(({ producto }) => producto.id === payload.productoId);
       const linea = estado.lineas[indice];
       if (!linea || payload.cantidad > linea.producto.stock || payload.cantidad === linea.cantidad) return;
@@ -54,5 +57,9 @@ const carritoSlice = createSlice({
   },
 });
 
-export const { agregarProducto, editarCantidad, guardarBorrador, sincronizarStock, vaciarCarrito } = carritoSlice.actions;
+export const seleccionarEnviandoPedido = (estado: { carrito: EstadoCarrito }) => estado.carrito.enviando;
+export const seleccionarUnidades = (estado: { carrito: EstadoCarrito }) =>
+  estado.carrito.lineas.reduce((total, linea) => total + linea.cantidad, 0);
+
+export const { iniciarEnvio, finalizarEnvio, agregarProducto, editarCantidad, guardarBorrador, sincronizarStock, vaciarCarrito } = carritoSlice.actions;
 export default carritoSlice.reducer;

@@ -26,6 +26,24 @@
   white-space: nowrap;
 }
 
+.conPedido {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(16rem, calc((100% - 3rem) / 4));
+  gap: 1rem;
+  align-items: start;
+}
+
+.lateral {
+  position: sticky;
+  top: calc(var(--alto-encabezado, 4.25rem) + 1rem);
+  max-height: calc(100dvh - var(--alto-encabezado, 4.25rem) - 2rem);
+  overflow: auto;
+  background: var(--mui-palette-background-paper);
+  border: 1px solid var(--mui-palette-divider);
+  border-top: 4px solid var(--mui-palette-secondary-main);
+  border-radius: 0.65rem;
+}
+
 .portada {
   margin-top: clamp(0.75rem, 3vw, 1.7rem);
   display: grid;

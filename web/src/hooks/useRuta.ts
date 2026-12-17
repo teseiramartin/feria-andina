@@ -6,11 +6,12 @@ function suscribir(escuchar: () => void) {
 }
 
 function rutaActual() {
-  return window.location.pathname.replace(/\/+$/, '') || '/';
+  return window.location.pathname + window.location.search;
 }
 
 export function useRuta() {
-  return useSyncExternalStore(suscribir, rutaActual);
+  const destino = useSyncExternalStore(suscribir, rutaActual);
+  return destino.split('?')[0]?.replace(/\/+$/, '') || '/';
 }
 
 export function navegar(destino: string, reemplazar = false) {
