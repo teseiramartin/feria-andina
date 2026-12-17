@@ -2,6 +2,7 @@ import type { ManejadorApi } from './autenticacion.js';
 
 export const MAXIMO_ENTERO = 2147483647;
 export const MAXIMO_ITEMS = 100;
+export const PEDIDOS_POR_PAGINA = 10;
 export const MAXIMO_TOTAL_CENTAVOS = 99999999999999n;
 
 export interface ItemNuevoPedido {
@@ -45,7 +46,16 @@ export interface ResumenPedido extends Omit<Pedido, 'estado' | 'items'> {
 }
 
 export interface PedidoConsultado extends ResumenPedido {
-  items: DetallePedido[];
+  items: (DetallePedido & { producto_nombre: string })[];
 }
+
+export interface PaginaPedidos {
+  pedidos: (ResumenPedido & { cooperativa_nombre: string })[];
+  siguiente_cursor: number | null;
+}
+
+export type ManejadorListadoPedidos<Respuesta = ResumenPedido[] | PaginaPedidos> = ManejadorApi<Respuesta, {
+  paginacion: { cursor: number | null } | null;
+}>;
 
 export type ManejadorPedido = ManejadorApi<Pedido | RespuestaErrorPedido, { entrada: NuevoPedido }>;

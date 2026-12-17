@@ -22,7 +22,8 @@ const resumen = {
   id: 12, consumidor_id: 5, cooperativa_id: 1, estado: 'recibido',
   total: 25.50, fecha_creacion: fecha, fecha_actualizacion: fecha, fecha_entrega: null,
 };
-const items = [{ id: 1, pedido_id: 12, producto_id: 8, cantidad: 1, precio_unitario: 25.50 }];
+const historialVacio = { pedidos: [], siguiente_cursor: null };
+const items = [{ id: 1, pedido_id: 12, producto_id: 8, producto_nombre: producto.nombre, cantidad: 1, precio_unitario: 25.50 }];
 
 function sesion(rol: Rol): Sesion {
   return {
@@ -115,7 +116,7 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     let intentos = 0;
     simularApi((ruta) => {
       if (ruta === '/api/auth/me') return ++intentos === 1 ? respuesta({}, 503) : respuesta(sesion('consumidor'));
-      if (ruta === '/api/pedidos') return respuesta([]);
+      if (ruta === '/api/pedidos?limite=10') return respuesta(historialVacio);
       throw Error(ruta);
     });
     montar('/mis-pedidos');
@@ -137,10 +138,10 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
         return ingresos === 1 ? respuesta({ error: { mensaje: 'Correo o contraseña inválidos' } }, 401)
           : respuesta(sesion('consumidor'));
       }
-      if (ruta === '/api/pedidos') {
+      if (ruta === '/api/pedidos?limite=10') {
         expect(solicitud.headers.has('authorization')).toBe(false);
         expect(solicitud.credentials).toBe('same-origin');
-        return respuesta([]);
+        return respuesta(historialVacio);
       }
       if (ruta === '/api/cooperativas') return respuesta([]);
       throw Error(`Ruta inesperada: ${ruta}`);
@@ -163,7 +164,7 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
   });
 
   it('avisa si el servidor no pudo cerrar la sesión y permite reintentar', async () => {
-    simularApi((ruta) => ruta === '/api/auth/logout' ? respuesta({}, 503) : respuesta([]));
+    simularApi((ruta) => ruta === '/api/auth/logout' ? respuesta({}, 503) : respuesta(historialVacio));
     const store = montar('/mis-pedidos', 'consumidor');
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
     expect(await screen.findByText(/No se pudo cerrar la sesión/)).toBeDefined();
