@@ -86,7 +86,7 @@ export function App() {
     if (!enviando) cambiarPanel({ ruta, rol, abierto: !abierto });
   }
   function abrirPedido() {
-    if (!abierto && !enviando && rol === 'consumidor') cambiarPanel({ ruta, rol, abierto: true });
+    if (amplio && !abierto && !enviando && rol === 'consumidor') cambiarPanel({ ruta, rol, abierto: true });
   }
   useEffect(() => {
     if (catalogo.estado === 'listo' && catalogo.consulta) {

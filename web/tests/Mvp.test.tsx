@@ -309,11 +309,18 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     expect(document.activeElement).toBe(carrito);
   });
 
-  it('cierra el carrito móvil al quitar el último producto del catálogo', async () => {
+  it('en móvil permite seguir agregando sin abrir el detalle hasta tocar el carrito', async () => {
     simularCatalogo();
     montar('/', 'consumidor');
-    fireEvent.click(await screen.findByRole('button', { name: /Agregar Maíz/ }));
+    const agregar = await screen.findByRole('button', { name: /Agregar Maíz/ });
+    fireEvent.click(agregar);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Carrito, 1 unidad' })).toBeDefined();
+    fireEvent.click(agregar);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Carrito, 2 unidades' }));
     const panel = await screen.findByRole('dialog', { name: 'Tu pedido' });
+    expect(within(panel).getByText(/Total estimado.*51,00/)).toBeDefined();
     expect(within(panel).queryByText('Seguir explorando')).toBeNull();
     fireEvent.click(within(panel).getByRole('button', { name: /Quitar Maíz/ }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -403,6 +410,7 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     });
     const store = montar('/', 'consumidor');
     fireEvent.click(await screen.findByRole('button', { name: 'Agregar Maíz morado al pedido' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Carrito, 1 unidad' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar pedido' }));
     expect(await screen.findByText(/El stock cambió/)).toBeDefined();
     expect(store.getState().carrito.borrador?.id).toBe(12);
