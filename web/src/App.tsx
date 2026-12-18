@@ -1,5 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Button, Container, Stack, Typography } from '@mui/material';
+import { Alert, Button, Container, Stack, Typography, useMediaQuery } from '@mui/material';
+import { DetallePedido } from './components/common/DetallePedido';
+import { BotonCarrito } from './components/layout/BotonCarrito';
+import { seleccionarEnviandoPedido, sincronizarStock } from './store/slices/carritoSlice';
 import { Encabezado } from './components/layout/Encabezado';
 import { Enlace } from './components/common/Enlace';
 import { useAppDispatch } from './hooks/useAppDispatch';
@@ -24,8 +27,8 @@ const rutasPrivadas: { ruta: string; etiqueta: string; rol: Rol; pantalla: React
   { ruta: '/cooperativa/ventas', etiqueta: 'Ventas', rol: 'cooperativa', pantalla: <Ventas /> },
 ];
 
-function Pantalla({ ruta, rol }: { ruta: string; rol: Rol | undefined }) {
-  if (ruta === '/') return <Mercado />;
+function Pantalla({ ruta, rol, integrado }: { ruta: string; rol: Rol | undefined; integrado: boolean }) {
+  if (ruta === '/') return <Mercado integrado={integrado} />;
   if (ruta === '/ingresar' && !rol) {
     const volverAlPedido = new URLSearchParams(window.location.search).get('volver') === 'pedido';
     return volverAlPedido ? <Ingreso destino="/?pedido=1" rolRequerido="consumidor" /> : <Ingreso />;
@@ -58,6 +61,28 @@ export function App() {
   const [salida, setSalida] = useState<'inactiva' | 'enviando' | 'error'>('inactiva');
   const rol = sesion?.usuario.rol;
   const ruta = useRuta();
+  const enviando = useAppSelector(seleccionarEnviandoPedido);
+  const hayLineas = useAppSelector((estado) => estado.carrito.lineas.length > 0);
+  const catalogo = useAppSelector((estado) => estado.catalogo);
+  const amplio = useMediaQuery('(min-width: 70em)');
+  const [panel, cambiarPanel] = useState({ ruta, rol, abierto: false });
+  const puedeComprar = !rol || rol === 'consumidor';
+  const abierto = puedeComprar && panel.abierto;
+  const integrado = abierto && amplio && ruta === '/';
+  // Al volver del ingreso, el mismo carrito se abre únicamente para el comprador.
+  if (panel.ruta !== ruta || panel.rol !== rol) {
+    const volver = ruta === '/' && rol === 'consumidor' && hayLineas
+      && new URLSearchParams(window.location.search).get('pedido') === '1';
+    cambiarPanel({ ruta, rol, abierto: volver || (enviando && abierto && rol === panel.rol) });
+  }
+  function alternarPedido() {
+    if (!enviando) cambiarPanel({ ruta, rol, abierto: !abierto });
+  }
+  useEffect(() => {
+    if (catalogo.estado === 'listo' && catalogo.consulta) {
+      despachar(sincronizarStock({ cooperativaId: catalogo.consulta.cooperativaId, productos: catalogo.productos }));
+    }
+  }, [despachar, catalogo]);
   const anterior = useRef(ruta);
   const principal = useRef<HTMLElement | null>(null);
 
@@ -117,15 +142,17 @@ export function App() {
     <>
       <a href="#contenido-principal" className={estilos.salto}>Saltar al contenido</a>
       <Encabezado ruta={ruta} rol={rol} opciones={rutasPrivadas.filter((item) => item.rol === rol)}
-        saliendo={salida === 'enviando'} salir={salir} />
+        saliendo={salida === 'enviando' || enviando} salir={salir}
+        carrito={puedeComprar && <BotonCarrito abierto={abierto} alternar={alternarPedido} />} />
       {rol && salida === 'error' && <Alert severity="error">No se pudo cerrar la sesión. Volvé a intentarlo.</Alert>}
       <main id="contenido-principal" ref={principal} tabIndex={-1} className={estilos.principal}>
         <Suspense fallback={<Container className={estilos.contenido}>
           <Typography role="status">Cargando página…</Typography>
         </Container>}>
-          <Pantalla key={ruta} ruta={ruta} rol={rol} />
+          <Pantalla key={ruta} ruta={ruta} rol={rol} integrado={integrado} />
         </Suspense>
       </main>
+      {abierto && <DetallePedido integrado={integrado} cerrar={alternarPedido} />}
     </>
   );
 }
