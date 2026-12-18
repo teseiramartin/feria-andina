@@ -16,3 +16,11 @@ export const autorizarCooperativa: ManejadorApi = (_req, res, next) => {
   res.locals.cooperativaId = cooperativa_id;
   next();
 };
+
+export const autorizarAdministrador: ManejadorApi = (_req, res, next) => {
+  const { rol, cooperativa_id } = res.locals.usuario;
+  if (rol !== 'administrador' || cooperativa_id !== null) {
+    throw new ErrorPedido(403, 'NO_AUTORIZADO', 'Se requiere una cuenta administradora');
+  }
+  next();
+};

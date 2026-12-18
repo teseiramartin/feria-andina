@@ -1,4 +1,4 @@
-export type Rol = 'consumidor' | 'cooperativa';
+export type Rol = 'consumidor' | 'cooperativa' | 'administrador';
 
 export interface Usuario {
   id: number;

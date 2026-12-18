@@ -9,7 +9,11 @@ import type { Rol } from '../../types/sesion';
 import estilos from '../../App.module.css';
 
 export function inicioDeRol(rol: Rol) {
-  return rol === 'cooperativa' ? '/cooperativa/productos' : '/mis-pedidos';
+  switch (rol) {
+    case 'administrador': return '/admin/dashboard';
+    case 'cooperativa': return '/cooperativa/productos';
+    case 'consumidor': return '/mis-pedidos';
+  }
 }
 
 export function Ingreso({ destino, rolRequerido }: { destino?: string; rolRequerido?: Rol }) {

@@ -11,7 +11,7 @@ function esSesion(valor: unknown): valor is Sesion {
   if (!('id' in usuario) || typeof usuario.id !== 'number' || !Number.isInteger(usuario.id) || usuario.id < 1
     || !('nombre' in usuario) || typeof usuario.nombre !== 'string' || !usuario.nombre.trim()
     || !('rol' in usuario) || !('cooperativa_id' in usuario)) return false;
-  return usuario.rol === 'consumidor' ? usuario.cooperativa_id === null
+  return usuario.rol === 'consumidor' || usuario.rol === 'administrador' ? usuario.cooperativa_id === null
     : usuario.rol === 'cooperativa' && typeof usuario.cooperativa_id === 'number'
       && Number.isInteger(usuario.cooperativa_id) && usuario.cooperativa_id > 0;
 }

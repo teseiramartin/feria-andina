@@ -6,6 +6,7 @@ import { pedidosRouter } from './routes/pedidos.routes.js';
 import { cooperativasRouter } from './routes/cooperativas.routes.js';
 import { autenticacionRouter } from './routes/autenticacion.routes.js';
 import { ventasRouter } from './routes/ventas.routes.js';
+import { administradorRouter } from './routes/administrador.routes.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -16,4 +17,5 @@ app.use(cooperativasRouter);
 app.use(autenticacionRouter);
 app.use(pedidosRouter);
 app.use(ventasRouter);
+app.use(administradorRouter);
 app.use(manejarError);

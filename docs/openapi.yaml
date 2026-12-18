@@ -3,8 +3,8 @@ info:
   title: Feria Andina API
   version: 0.1.0
   description: >-
-    Contrato de Feria Andina. El catálogo es público. La sesión habilita compras
-    o administración de una cooperativa. Crear el borrador no reserva stock.
+    Contrato de Feria Andina. El catálogo es público. La sesión habilita compras,
+    gestión cooperativa o consulta global según el rol. Crear el borrador no reserva stock.
     Confirmar descuenta inventario y deja el pedido recibido para la cooperativa.
 servers:
   - url: http://127.0.0.1:3001
@@ -22,12 +22,14 @@ tags:
     description: Creación, confirmación y preparación de pedidos.
   - name: Ventas
     description: Ventas entregadas de la cooperativa autenticada.
+  - name: Administración
+    description: Consultas de solo lectura exclusivas para cuentas con rol administrador.
 paths:
   /auth/login:
     post:
       tags: [Autenticación]
       operationId: iniciarSesionUsuario
-      summary: Iniciar sesión como consumidor o cooperativa
+      summary: Iniciar sesión como consumidor, cooperativa o administrador
       description: Normaliza el correo, verifica la contraseña con bcrypt y emite un JWT de una hora. Las cuentas las habilita un administrador.
       security: [{ csrf: [] }]
       requestBody:
@@ -599,8 +601,75 @@ paths:
         '401': { $ref: '#/components/responses/NoAutenticado' }
         '403': { $ref: '#/components/responses/NoAutorizado' }
         '500': { $ref: '#/components/responses/ErrorInterno' }
+  /admin/resumen:
+    get:
+      tags: [Administración]
+      operationId: consultarResumenPanel
+      summary: Obtener las opciones de filtro y las cantidades de productos activos y pedidos por estado
+      security: [{ sesionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/FiltroPanel'
+      responses:
+        '200':
+          description: Resumen del panel de administración
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumenPanel'
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/NoAutorizado' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+  /admin/productos:
+    get:
+      tags: [Administración]
+      operationId: consultarProductosPanel
+      summary: Listar el stock de productos activos, con los agotados primero
+      security: [{ sesionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/FiltroPanel'
+      responses:
+        '200':
+          description: Productos del panel de administración
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ProductoPanel' }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/NoAutorizado' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+  /admin/pedidos:
+    get:
+      tags: [Administración]
+      operationId: consultarPedidosPanel
+      summary: Listar todos los estados de pedido, sin datos del comprador
+      security: [{ sesionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/FiltroPanel'
+      responses:
+        '200':
+          description: Pedidos del panel de administración
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PedidoPanel' }
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/NoAutorizado' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
 components:
   parameters:
+    FiltroPanel:
+      name: cooperativaId
+      in: query
+      description: Omitir para consultar todas las cooperativas. Se incluyen las inactivas.
+      schema: { $ref: '#/components/schemas/Identificador' }
     Id:
       name: id
       in: path
@@ -696,11 +765,57 @@ components:
               minLength: 1
               pattern: '\S'
               description: Nombre visible de la cuenta, actualizado al consultar la sesión.
-            rol: { type: string, enum: [consumidor, cooperativa] }
+            rol: { type: string, enum: [consumidor, cooperativa, administrador] }
             cooperativa_id:
               oneOf:
                 - $ref: '#/components/schemas/Identificador'
                 - type: 'null'
+    ResumenPanel:
+      type: object
+      required: [cooperativas, disponibles, agotados, pedidos]
+      properties:
+        cooperativas:
+          type: array
+          description: Opciones del selector global, incluso cuando se filtran los totales.
+          items:
+            type: object
+            required: [id, nombre, activa]
+            properties:
+              id: { $ref: '#/components/schemas/Identificador' }
+              nombre: { type: string }
+              activa: { type: boolean }
+        disponibles: { type: integer, minimum: 0 }
+        agotados: { type: integer, minimum: 0 }
+        pedidos:
+          type: object
+          required: [pendiente, recibido, preparado, entregado, cancelado]
+          additionalProperties: false
+          properties:
+            pendiente: { type: integer, minimum: 0 }
+            recibido: { type: integer, minimum: 0 }
+            preparado: { type: integer, minimum: 0 }
+            entregado: { type: integer, minimum: 0 }
+            cancelado: { type: integer, minimum: 0 }
+    ProductoPanel:
+      type: object
+      required: [id, nombre, cooperativa_id, cooperativa_nombre, stock]
+      properties:
+        id: { $ref: '#/components/schemas/Identificador' }
+        nombre: { type: string }
+        cooperativa_id: { $ref: '#/components/schemas/Identificador' }
+        cooperativa_nombre: { type: string }
+        stock: { $ref: '#/components/schemas/Stock' }
+    PedidoPanel:
+      type: object
+      additionalProperties: false
+      required: [id, cooperativa_id, cooperativa_nombre, fecha_creacion, estado, total]
+      properties:
+        id: { $ref: '#/components/schemas/Identificador' }
+        cooperativa_id: { $ref: '#/components/schemas/Identificador' }
+        cooperativa_nombre: { type: string }
+        fecha_creacion: { type: string, format: date-time }
+        estado: { type: string, enum: [pendiente, recibido, preparado, entregado, cancelado] }
+        total: { $ref: '#/components/schemas/Total' }
     CooperativaPublica:
       type: object
       required: [id, nombre]

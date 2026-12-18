@@ -36,7 +36,8 @@ Estos pasos preparan una **instancia con nombres de bases y roles disponibles**.
 | 3 | `feria_andina_m4` y `feria_andina_m4_test` | Abrí una conexión a cada base. En cada una ejecutá primero [001](docs/postgresql-m4-001.sql) y después [002](docs/postgresql-m6-002.sql), cada archivo completo y una sola vez. |
 | 4 | Solo `feria_andina_m4` vacía | Ejecutá [datos de ejemplo](docs/postgresql-m4-datos.sql) antes de la migración 003 para cargar la cooperativa, los dos usuarios y los productos del recorrido. |
 | 5 | `feria_andina_m4` y `feria_andina_m4_test` | Ejecutá [003](docs/postgresql-003-nombre.sql) en ambas bases para asignar un nombre visible a cada cuenta. |
-| 6 | Solo `feria_andina_m4_test` | Ejecutá [marcador y permisos de pruebas](docs/postgresql-m4-test.sql). |
+| 6 | `feria_andina_m4` y `feria_andina_m4_test` | Ejecutá [004](docs/postgresql-004-administrador.sql) para habilitar el rol de administración. |
+| 7 | Solo `feria_andina_m4_test` | Ejecutá [marcador y permisos de pruebas](docs/postgresql-m4-test.sql). |
 
 ### Habilitar las cuentas del MVP
 
@@ -48,6 +49,12 @@ Los usuarios de ejemplo todavía no tienen correo ni contraseña. Desde la raíz
 | Cooperativa | `cooperativa` | `2` | `1` |
 
 Elegí un nombre visible, un correo distinto para cada cuenta y contraseñas de 12 a 72 bytes. Guardá esos datos para ingresar en la web. Cuando veas **Cuenta provisionada** para ambos roles, continuá aquí.
+
+### Dashboard de administración
+
+Una persona autorizada puede [provisionar una cuenta administradora](docs/postgresql-m6.md#provisionar-una-cuenta) nueva con credenciales propias. La migración 004 conserva las cuentas existentes y no otorga privilegios por sí sola. Al ingresar, elegí **Dashboard** y cambiá el filtro de cooperativa para consultar el resumen y ambos listados.
+
+El panel es de solo lectura. Incluye cooperativas activas e inactivas, productos sin baja lógica y todos los pedidos, incluidos pendientes y cancelados. Cuenta productos distintos según tengan stock positivo o cero. El stock se ordena de menor a mayor y los pedidos del más reciente al más antiguo.
 
 ## Configuración del entorno
 
@@ -125,7 +132,7 @@ Usá `npm --prefix web run check` para ejecutar las cuatro verificaciones de la 
 
 ### Configuración local de integración del backend
 
-**La integración borra y repone los datos de prueba y crea y elimina un trigger.** Usá exclusivamente `feria_andina_m4_test` con las migraciones 001, 002 y 003 y el marcador del [paso de PostgreSQL](#postgresql-esquema-y-datos-de-ejemplo).
+**La integración borra y repone los datos de prueba y crea y elimina un trigger.** Usá exclusivamente `feria_andina_m4_test` con las migraciones 001 a 004 y el marcador del [paso de PostgreSQL](#postgresql-esquema-y-datos-de-ejemplo).
 
 Copiá la [plantilla de pruebas](api/.env.test.example) sin sobrescribir tu configuración.
 
