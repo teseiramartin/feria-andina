@@ -147,6 +147,10 @@
     font-size: clamp(1.55rem, 6.8vw, 2rem);
   }
 
+  .propuesta {
+    display: none;
+  }
+
   .portadaFoto img {
     object-position: 63% center;
   }
