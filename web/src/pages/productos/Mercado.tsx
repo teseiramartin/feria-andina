@@ -11,7 +11,7 @@ import { Catalogo } from './Catalogo';
 import portada from '../../components/common/portada-feria.jpg';
 import estilos from '../../App.module.css';
 
-export function Mercado({ integrado }: { integrado: boolean }) {
+export function Mercado({ integrado, abrirPedido }: { integrado: boolean; abrirPedido: () => void }) {
   const consulta = useCooperativasQuery();
   const despachar = useAppDispatch();
   const carrito = useAppSelector((estado) => estado.carrito);
@@ -28,7 +28,10 @@ export function Mercado({ integrado }: { integrado: boolean }) {
       <Button fullWidth size="small" variant="contained" color="secondary"
         sx={{ mt: 1.5, '&.Mui-disabled': { color: 'text.secondary' } }}
         disabled={carrito.enviando || producto.stock === 0 || limite || otroPedido}
-        aria-label={`Agregar ${producto.nombre} al pedido`} onClick={() => despachar(agregarProducto({ cooperativa, producto }))}>
+        aria-label={`Agregar ${producto.nombre} al pedido`} onClick={() => {
+          despachar(agregarProducto({ cooperativa, producto }));
+          abrirPedido();
+        }}>
         Agregar al pedido
       </Button>
     );
