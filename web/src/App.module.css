@@ -1,5 +1,18 @@
 .principal {
-  min-height: calc(100dvh - 5rem);
+  min-height: calc(100dvh - var(--alto-encabezado, 4.25rem));
+  display: flow-root;
+  background-color: #F8F2E7;
+  background-image:
+    linear-gradient(90deg, transparent, #FAF7EF99 22% 78%, transparent),
+    url('./pages/productos/trama.svg'),
+    url('./pages/productos/papel.svg');
+  background-position: center top;
+}
+
+@media (prefers-contrast: more), (forced-colors: active), print {
+  .principal {
+    background: none;
+  }
 }
 
 .salto {

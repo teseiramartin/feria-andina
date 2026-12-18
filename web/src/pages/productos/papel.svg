@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192">
+  <filter id="fibra" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".78 .21" numOctaves="3" stitchTiles="stitch"/>
+    <feColorMatrix values=".14 0 0 0 .90
+                           .14 0 0 0 .875
+                           .14 0 0 0 .83
+                             0 0 0 0 1"/>
+  </filter>
+  <rect width="100%" height="100%" fill="#F8F2E7" filter="url(#fibra)"/>
+</svg>

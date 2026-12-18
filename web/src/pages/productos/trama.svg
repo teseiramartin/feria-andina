@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 20 20">
+  <defs>
+    <path id="rombo" fill-rule="evenodd" d="
+      M-1-9h2v2h2v2h2v2h2v2h2v2h-2v2h-2v2h-2v2h-2v2h-2v-2h-2v-2h-2v-2h-2v-2h-2v-2h2v-2h2v-2h2v-2h2Z
+      M-1-5h2v2h2v2h2v2h-2v2h-2v2h-2v-2h-2v-2h-2v-2h2v-2h2Z"/>
+  </defs>
+  <g fill="#B5924E" opacity=".11">
+    <use href="#rombo" x="10" y="10"/>
+    <use href="#rombo"/>
+    <use href="#rombo" x="20"/>
+    <use href="#rombo" y="20"/>
+    <use href="#rombo" x="20" y="20"/>
+  </g>
+</svg>
