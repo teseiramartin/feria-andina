@@ -2,6 +2,22 @@
   min-height: calc(100dvh - 5rem);
 }
 
+.principal:has(.portada) {
+  display: flow-root;
+  background-color: #F8F2E7;
+  background-image:
+    linear-gradient(90deg, transparent, #FAF7EF99 22% 78%, transparent),
+    url('./pages/productos/trama.svg'),
+    url('./pages/productos/papel.svg');
+  background-position: center top;
+}
+
+@media (prefers-contrast: more), (forced-colors: active), print {
+  .principal:has(.portada) {
+    background: none;
+  }
+}
+
 .salto {
   position: fixed;
   top: 0.5rem;

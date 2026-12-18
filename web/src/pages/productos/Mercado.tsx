@@ -61,7 +61,11 @@ export function Mercado({ integrado }: { integrado: boolean }) {
           <Typography id="titulo-catalogo" component="h2" variant="h2" tabIndex={-1}>Productos de la feria</Typography>
           {cooperativa && <TextField select id="cooperativa" label="Cooperativa" size="small" value={cooperativa.id}
             onChange={(evento) => setSeleccion(Number(evento.target.value))}
-            slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
+            slotProps={{
+              select: { native: true },
+              input: { sx: { bgcolor: 'background.paper' } },
+              inputLabel: { shrink: true, sx: { bgcolor: 'background.paper' } },
+            }}
             sx={{ width: { xs: '100%', sm: 'min(100%, 21rem)' } }}>
             {cooperativas.map(({ id, nombre }) => <option key={id} value={id}>{nombre}</option>)}
           </TextField>}
