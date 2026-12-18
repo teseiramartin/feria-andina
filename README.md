@@ -1,6 +1,35 @@
 # Feria Andina
 
-Las cooperativas publican productos, gestionan pedidos y consultan ventas. Los compradores eligen una cooperativa, arman el carrito y siguen sus pedidos. El administrador consulta el stock y los pedidos de todas las cooperativas en un panel de solo lectura. La web usa React, TypeScript, Redux Toolkit y MUI. La API usa Express y PostgreSQL.
+**Una tienda online para comprar productos regionales directamente a las cooperativas.**
+
+¿Todavía quedan dos frascos de miel después de la feria del sábado? Para responder, una cooperativa que recibe pedidos por WhatsApp y anota las ventas en un cuaderno tiene que cruzar mensajes y apuntes.
+
+Con Feria Andina, el comprador puede consultar el stock desde el celular, hacer el pedido y seguirlo hasta la entrega. La cooperativa recibe el pedido, marca cuándo está preparado y consulta las ventas del mes.
+
+![Catálogo de Feria Andina con datos de ejemplo. En escritorio se ve el pedido junto a los productos y en móvil el carrito indica dos unidades.](docs/evidencias/catalogo-escritorio-movil.png)
+
+[Ver el pitch del proyecto (1:05)](https://youtu.be/M59TrCly1Ck) · [Seguir un pedido en capturas](docs/bitacora.md#pruebas-manuales-del-mvp)
+
+## Mi rol
+
+Desarrollé el proyecto de forma individual, desde el diseño de la base de datos y la API hasta la interfaz y las pruebas. También implementé un panel de solo lectura para que el administrador consulte el stock y los pedidos de todas las cooperativas.
+
+### Decisiones técnicas
+
+- **Stock al confirmar.** La API verifica y descuenta las existencias en una misma transacción. Así, si dos personas intentan comprar el último frasco, solo una puede confirmar el pedido.
+- **Carrito en móvil.** En pantallas amplias, el comprador ve el pedido junto al catálogo. En el celular, el contador se actualiza sin tapar los productos y el comprador decide cuándo abrir el carrito.
+
+### Cómo usé la IA
+
+Usé Codex para explorar soluciones y generar pruebas. Cuando propuso ocultar el precio de los productos agotados, decidí mantenerlo visible junto a **Sin stock**. [Documenté la decisión y las pruebas que la verifican](docs/bitacora-m3.md#decisiones-sobre-el-código-de-la-ia).
+
+### Impacto comprobado
+
+En una prueba manual, confirmé un pedido de dos unidades de miel a $5.500 cada una. [El stock bajó de 8 a 6](docs/evidencias/modulo-6/m6-descuento-stock.png). Al marcar el pedido como entregado, el informe mensual registró **$11.000** y [conservó la venta al dar de baja el producto](docs/evidencias/modulo-6/m6-ventas-despues-baja.png).
+
+## Guía técnica
+
+La interfaz en [`web/`](web/) usa React, TypeScript, Redux Toolkit y MUI. La API en [`api/`](api/) usa Node.js, Express y PostgreSQL.
 
 [Instalación](#clonación-e-instalación) · [PostgreSQL](#postgresql-esquema-y-datos-de-ejemplo) · [Arranque](#ejecutar-backend-y-frontend) · [Probar el MVP](#probar-el-mvp-en-el-navegador) · [Tests](#tests-y-cobertura)
 
