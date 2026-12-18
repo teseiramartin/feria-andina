@@ -142,7 +142,11 @@ export function Dashboard() {
           <Typography component="h1" variant="h2">Dashboard</Typography>
           <TextField select id="filtro-panel" label="Cooperativa" size="small" value={cooperativaId ?? ''}
             onChange={(evento) => seleccionar(evento.target.value ? Number(evento.target.value) : null)}
-            slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
+            slotProps={{
+              select: { native: true },
+              input: { sx: { bgcolor: 'background.paper' } },
+              inputLabel: { shrink: true, sx: { bgcolor: 'background.paper' } },
+            }}
             sx={{ width: { xs: '100%', sm: 'min(100%, 24rem)' } }}>
             <option value="">Todas las cooperativas</option>
             {cooperativas.map((c) => <option key={c.id} value={c.id}>{c.nombre}{!c.activa && ' (inactiva)'}</option>)}

@@ -1,8 +1,5 @@
 .principal {
-  min-height: calc(100dvh - 5rem);
-}
-
-.principal:has(.portada) {
+  min-height: calc(100dvh - var(--alto-encabezado, 4.25rem));
   display: flow-root;
   background-color: #F8F2E7;
   background-image:
@@ -13,7 +10,7 @@
 }
 
 @media (prefers-contrast: more), (forced-colors: active), print {
-  .principal:has(.portada) {
+  .principal {
     background: none;
   }
 }
