@@ -225,6 +225,9 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     simularCatalogo();
     montar('/', 'cooperativa');
 
+    const portada = screen.getByRole('region', { name: 'La feria de las cooperativas' });
+    expect(portada.textContent).toContain('Sabores regionales · Producción local · Comercio directo');
+    expect(screen.queryByRole('link', { name: 'Ver productos' })).toBeNull();
     expect(await screen.findByText('Stock disponible: 2')).toBeDefined();
     expect(screen.getByText('Sin stock')).toBeDefined();
     expect(screen.queryByRole('button', { name: /Agregar .* al pedido/ })).toBeNull();
@@ -392,7 +395,7 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     ]);
   });
 
-  it('muestra solo la transición válida y aplica el filtro de ventas sin perder precisión', async () => {
+  it('muestra solo la transición válida y conserva la precisión de los importes en ventas', async () => {
     let pedido = { ...resumen, items };
     const otroRecibido = { ...resumen, id: 11 };
     simularApi(async (ruta, metodo, solicitud) => {
@@ -409,7 +412,6 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
       if (ruta === '/api/cooperativa/ventas') return respuesta([
         { mes: '2026-12', producto_id: 8, producto: 'Maíz morado', unidades: '1200', importe: '9007199254740993.01' },
       ]);
-      if (ruta === '/api/cooperativa/ventas?mes=2026-11') return respuesta([]);
       throw Error(`Ruta inesperada: ${ruta}`);
     });
     montar('/cooperativa/pedidos', 'cooperativa');
@@ -431,7 +433,28 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     expect(await screen.findByText('Maíz morado')).toBeDefined();
     expect(screen.getByRole('cell', { name: /9\.007\.199\.254\.740\.993,01/ })).toBeDefined();
     expect(formatearImporteExacto('9007199254740993.01')).toContain('9.007.199.254.740.993,01');
-    fireEvent.change(screen.getByLabelText('Mes de entrega'), { target: { value: '2026-11' } });
+  });
+
+  it('filtra por mes de entrega de otro año y permite volver a todos los meses', async () => {
+    const anioAnterior = new Date().getFullYear() - 1;
+    simularApi((ruta) => {
+      if (ruta === '/api/cooperativa/ventas') return respuesta([
+        { mes: '2026-12', producto_id: 8, producto: 'Maíz morado', unidades: '3', importe: '75.00' },
+      ]);
+      if (ruta === `/api/cooperativa/ventas?mes=${anioAnterior}-11`) return respuesta([]);
+      throw Error(`Ruta inesperada: ${ruta}`);
+    });
+    montar('/cooperativa/ventas', 'cooperativa');
+    expect(await screen.findByText('Maíz morado')).toBeDefined();
+    const filtro = screen.getByRole('button', { name: 'Mes de entrega Todos los meses' });
+    fireEvent.click(filtro);
+    fireEvent.click(screen.getByRole('button', { name: 'Año anterior' }));
+    fireEvent.click(screen.getByRole('button', { name: `Noviembre de ${anioAnterior}` }));
     expect(await screen.findByText('No hay ventas entregadas para ese mes.')).toBeDefined();
+    expect(filtro.textContent).toContain(`noviembre de ${anioAnterior}`);
+    fireEvent.click(filtro);
+    fireEvent.click(screen.getByRole('button', { name: 'Todos los meses' }));
+    expect(await screen.findByText('Maíz morado')).toBeDefined();
+    expect(filtro.textContent).toContain('Todos los meses');
   });
 });
