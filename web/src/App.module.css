@@ -1,32 +1,3 @@
-.encabezado {
-  background: var(--mui-palette-background-paper);
-  border-bottom: 1px solid var(--mui-palette-divider);
-}
-
-.encabezadoInterior, .navegacion {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.encabezadoInterior {
-  gap: 0.25rem 1.25rem;
-  justify-content: space-between;
-  min-height: 4.25rem;
-  padding-block: 0.35rem;
-}
-
-.navegacion {
-  gap: 0.15rem 0.4rem;
-}
-
-.marca {
-  text-decoration: inherit;
-  color: var(--mui-palette-primary-main);
-  font: 700 1.45rem Georgia, Cambria, serif;
-  padding-block: 0.5rem;
-}
-
 .principal {
   min-height: calc(100dvh - 5rem);
 }
@@ -120,7 +91,4 @@
     aspect-ratio: 2.8;
   }
 
-  .navegacion :global(.MuiButton-root) {
-    padding-inline: 0.45rem;
-  }
 }

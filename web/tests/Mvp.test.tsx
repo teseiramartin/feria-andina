@@ -77,6 +77,26 @@ beforeEach(() => {
 });
 
 describe('frontend del MVP con respuestas HTTP controladas', () => {
+  it('abre la navegación móvil del rol, cierra con Escape y devuelve el foco', async () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      media, matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }));
+    simularCatalogo();
+    montar('/', 'cooperativa');
+    const boton = screen.getByRole('button', { name: 'Abrir menú' });
+    boton.focus();
+    fireEvent.click(boton);
+    const menu = await screen.findByRole('dialog', { name: 'Menú de Feria Andina' });
+    expect(within(menu).getByRole('link', { name: 'Ventas' })).toBeDefined();
+    expect(within(menu).queryByRole('link', { name: 'Mis pedidos' })).toBeNull();
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(boton);
+    fireEvent.click(boton);
+    fireEvent.click(await screen.findByRole('link', { name: 'Catálogo' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('recupera el menú del catálogo al recargar sin mostrar Ingresar', async () => {
     simularCatalogo('cooperativa');
     const store = montar('/');
