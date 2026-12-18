@@ -3,7 +3,7 @@ import type { RequestHandler } from 'express';
 export interface UsuarioAutenticado {
   id: number;
   nombre: string;
-  rol: 'consumidor' | 'cooperativa';
+  rol: 'consumidor' | 'cooperativa' | 'administrador';
   cooperativa_id: number | null;
 }
 

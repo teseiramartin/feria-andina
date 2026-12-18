@@ -1,0 +1,202 @@
+.panel, .listados {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.resumen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.resumen dl, .resumen dd {
+  margin: 0;
+}
+
+.inventario {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  padding-block: 1.5rem;
+  color: var(--mui-palette-primary-contrastText);
+  background: var(--mui-palette-primary-main);
+}
+
+.inventario > div {
+  padding-inline: clamp(1rem, 2vw, 1.5rem);
+}
+
+.inventario > div + div {
+  border-left: 1px solid #ffffff4d;
+}
+
+.inventario dt, .estados dt {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.inventario dd {
+  font: 600 clamp(2.25rem, 4vw, 3rem) / 1.15 Georgia, Cambria, serif;
+  margin-top: 0.25rem;
+}
+
+.inventario > div + div dd {
+  color: #d4a24c;
+}
+
+.estados {
+  align-self: center;
+  padding: 1.25rem;
+}
+
+.tituloPedidos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 0.5rem;
+}
+
+.tituloPedidos a {
+  color: var(--mui-palette-secondary-main);
+  font-weight: 650;
+  font-size: 0.875rem;
+  line-height: 2.75rem;
+  text-underline-offset: 0.2em;
+}
+
+.estados dl {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-top: 0.75rem;
+  gap: 0.75rem;
+  color: var(--mui-palette-text-secondary);
+}
+
+.estados dd {
+  font-size: 1.375rem;
+  font-weight: 700;
+  color: var(--mui-palette-primary-main);
+}
+
+.tabla {
+  width: 100%;
+  border-spacing: 0;
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.tabla th, .tabla td {
+  padding: 0.875rem 0.75rem;
+}
+
+.tabla th {
+  font-weight: 650;
+}
+
+.tabla thead th {
+  white-space: nowrap;
+  background-color: #efe9d8;
+  color: var(--mui-palette-primary-main);
+}
+
+.tabla thead th:first-child {
+  border-top-left-radius: 0.5rem;
+}
+
+.tabla thead th:last-child {
+  border-top-right-radius: 0.5rem;
+}
+
+.tabla tr > :last-child {
+  text-align: right;
+  font-weight: 650;
+}
+
+.tabla tbody tr + tr > *, .fichas li + li {
+  border-top: 1px solid var(--mui-palette-divider);
+}
+
+.disponible, .agotado {
+  display: inline-block;
+  min-width: 2.25rem;
+  padding: 0.2rem 0.45rem;
+  border-radius: 0.375rem;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.disponible {
+  color: var(--mui-palette-secondary-main);
+  background-color: #e3f0e8;
+}
+
+.agotado {
+  color: #87362b;
+  background-color: #f6e3de;
+}
+
+.fichas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fichas li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(55%);
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 1rem;
+}
+
+.fichas time, .cooperativa {
+  font-size: 0.875rem;
+  color: var(--mui-palette-text-secondary);
+}
+
+.cooperativa {
+  grid-column: 1 / -1;
+}
+
+.fichas li > :last-child:not(.cooperativa) {
+  text-align: right;
+}
+
+@media (min-width: 70rem) {
+  .tituloPedidos a { display: none; }
+
+  .listados, .resumen {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+@media (max-width: 42.5rem) {
+  .estados dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.375rem;
+  }
+
+  .estados dl div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .estados dd {
+    font-size: 1rem;
+  }
+}

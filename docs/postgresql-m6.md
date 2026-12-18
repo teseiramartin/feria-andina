@@ -4,8 +4,8 @@
 
 1. Identificá la instancia y la base con `SELECT current_database(), current_user, inet_server_port(), current_setting('data_directory');`.
 2. Para una instalación nueva, seguí la [preparación del README](../README.md#postgresql-esquema-y-datos-de-ejemplo). En bases ya creadas, hacé una copia de seguridad y consultá `SELECT version FROM public.migraciones ORDER BY version;` en cada una antes de aplicar cambios.
-3. En las bases de desarrollo y de pruebas aplicá como administrador solo las migraciones pendientes en orden. Si tenés la 001, ejecutá [002](postgresql-m6-002.sql) y luego [003](postgresql-003-nombre.sql). Si ya tenés la 002, aplicá únicamente la 003. Desde la raíz podés usar `psql -X -h 127.0.0.1 -p <puerto> -U <administrador> -d <base> -W -v ON_ERROR_STOP=1 -f docs/postgresql-003-nombre.sql` para esta última.
-4. Verificá que figuren `001`, `002` y `003` en `public.migraciones`. La API usa el rol `feria_andina_m4_app`.
+3. En las bases de desarrollo y de pruebas aplicá como administrador solo las migraciones pendientes en orden. Después de 001 siguen [002](postgresql-m6-002.sql), [003](postgresql-003-nombre.sql) y [004](postgresql-004-administrador.sql). Desde la raíz podés usar `psql -X -h 127.0.0.1 -p <puerto> -U <administrador> -d <base> -W -v ON_ERROR_STOP=1 -f docs/postgresql-004-administrador.sql` para esta última.
+4. Verificá que figuren `001`, `002`, `003` y `004` en `public.migraciones`. La API usa el rol `feria_andina_m4_app`.
 
 La migración 002 agrega credenciales, pertenencia y fecha de entrega, preserva los registros existentes y ajusta la secuencia de productos si había IDs cargados a mano. Las cuentas anteriores pueden seguir sin credenciales hasta su provisión. Los pedidos históricos `confirmado` y `en_preparacion` se muestran como `recibido` y pueden avanzar a `preparado`. Los entregados sin fecha comprobable quedan fuera de ventas.
 
@@ -17,6 +17,8 @@ El rol de aplicación recibe permiso para insertar productos y usar su secuencia
 
 Usá una base de demo autorizada que tenga al menos una cooperativa activa para el rol operador. Ejecutá el bloque una vez por cada rol desde PowerShell 7, con las dependencias de API ya instaladas. El ID debe estar libre o corresponder a una cuenta previa del mismo rol aún sin correo. El script preserva las credenciales de cuentas ya provisionadas.
 
+Para el panel, solo el responsable autorizado de la base puede crear una cuenta nueva con rol `administrador`. Usá un ID libre, correo propio y una contraseña exclusiva. La cuenta queda sin cooperativa. El bloque rechaza reutilizar un ID existente para este rol. La aplicación consulta el rol vigente en cada petición y no permite asignarlo por HTTP. Para retirar el acceso, deshabilitá la cuenta como administrador de la base.
+
 ```powershell
 Push-Location api
 try {
@@ -27,7 +29,7 @@ try {
     if ($null -eq $adminM6) { throw 'Provisión cancelada' }
     $env:PGUSER = $adminM6.UserName
     $env:PGPASSWORD = $adminM6.GetNetworkCredential().Password
-    $rolM6 = Read-Host 'Rol (consumidor o cooperativa)'
+    $rolM6 = Read-Host 'Rol (consumidor, cooperativa o administrador)'
     $cuentaM6 = @{
         rol = $rolM6
         id = [int](Read-Host 'ID del usuario')
@@ -44,7 +46,7 @@ const datos = JSON.parse(readFileSync(0, "utf8"));
 const nombre = datos.nombre.trim();
 const correo = datos.correo.trim().toLowerCase();
 const bytes = Buffer.byteLength(datos.contrasena, "utf8");
-if (!["consumidor", "cooperativa"].includes(datos.rol) || !Number.isInteger(datos.id) || datos.id < 1 ||
+if (!["consumidor", "cooperativa", "administrador"].includes(datos.rol) || !Number.isInteger(datos.id) || datos.id < 1 ||
     !nombre || correo.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo) || bytes < 12 || bytes > 72) {
   throw new Error("Cuenta inválida. Revisá el nombre, el correo y la contraseña de 12 a 72 bytes.");
 }
@@ -59,7 +61,7 @@ try {
      ON CONFLICT (id) DO UPDATE
        SET correo = EXCLUDED.correo, contrasena_hash = EXCLUDED.contrasena_hash,
            cooperativa_id = EXCLUDED.cooperativa_id, nombre = EXCLUDED.nombre
-     WHERE u.rol = EXCLUDED.rol AND u.correo IS NULL AND u.habilitado`,
+     WHERE u.rol = EXCLUDED.rol AND EXCLUDED.rol <> 'administrador' AND u.correo IS NULL AND u.habilitado`,
     [datos.id, datos.rol, correo, await hash(datos.contrasena, 12), datos.cooperativaId, nombre],
   );
   if (rowCount !== 1) throw new Error("No se pudo provisionar la cuenta elegida");

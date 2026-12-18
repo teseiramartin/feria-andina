@@ -42,7 +42,13 @@ export function Mercado({ integrado }: { integrado: boolean }) {
           <Typography sx={{ maxWidth: '54ch', mt: 1, mb: 1.5 }}>
             Comprá directo a quienes producen.
           </Typography>
-          <Button href="#catalogo" color="inherit" variant="outlined">Ver productos</Button>
+          <p className={estilos.propuesta}>
+            <span>Sabores regionales</span>
+            <span aria-hidden="true"> · </span>
+            <span>Producción local</span>
+            <span aria-hidden="true"> · </span>
+            <span>Comercio directo</span>
+          </p>
         </div>
         <div className={estilos.portadaFoto}>
           <img src={portada} alt="Textiles, cerámica y maíz morado de la feria andina" fetchPriority="high" />

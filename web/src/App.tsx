@@ -20,7 +20,10 @@ const ProductosPropios = lazy(() => import('./pages/cooperativas/ProductosPropio
 const Ventas = lazy(() => import('./pages/cooperativas/Ventas').then((pagina) => ({ default: pagina.Ventas })));
 const Pedidos = lazy(() => import('./pages/pedidos/Pedidos').then((pagina) => ({ default: pagina.Pedidos })));
 
+const Dashboard = lazy(() => import('./pages/Dashboard').then((pagina) => ({ default: pagina.Dashboard })));
+
 const rutasPrivadas: { ruta: string; etiqueta: string; rol: Rol; pantalla: ReactNode }[] = [
+  { ruta: '/admin/dashboard', etiqueta: 'Dashboard', rol: 'administrador', pantalla: <Dashboard /> },
   { ruta: '/mis-pedidos', etiqueta: 'Mis pedidos', rol: 'consumidor', pantalla: <Pedidos /> },
   { ruta: '/cooperativa/productos', etiqueta: 'Mis productos', rol: 'cooperativa', pantalla: <ProductosPropios /> },
   { ruta: '/cooperativa/pedidos', etiqueta: 'Pedidos', rol: 'cooperativa', pantalla: <Pedidos gestionar /> },
@@ -45,7 +48,7 @@ function Pantalla({ ruta, rol, integrado }: { ruta: string; rol: Rol | undefined
           {privada ? 'Página reservada' : ruta === '/ingresar' ? 'Tu sesión está activa' : 'Página no encontrada'}
         </Typography>
         {privada && <Alert severity="info">Esta sección requiere una cuenta de {privada.rol === 'consumidor'
-          ? 'comprador' : 'cooperativa'}.</Alert>}
+          ? 'comprador' : privada.rol}.</Alert>}
         <Button component={Enlace} href={rol ? inicioDeRol(rol) : '/'} variant="contained">
           {rol ? 'Ir a mi cuenta' : 'Volver al catálogo'}
         </Button>

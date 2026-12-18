@@ -33,7 +33,7 @@ export async function verificarDestinoPrueba(cliente: PoolClient): Promise<void>
   const marcador = await cliente.query<{ valido: boolean }>(
     `SELECT EXISTS (SELECT 1 FROM public.entorno_prueba WHERE id = 1 AND marcador = $1)
       AND EXISTS (SELECT 1 FROM public.migraciones WHERE version = $2) AS valido`,
-    ['feria_andina_m4_test_exclusiva', '003'],
+    ['feria_andina_m4_test_exclusiva', '004'],
   );
   if (marcador.rows[0]?.valido !== true) throw new Error('Integración bloqueada: falta marcador o migración');
 }

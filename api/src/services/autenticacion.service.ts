@@ -10,7 +10,8 @@ const DURACION_SESION_SEGUNDOS = 3600;
 let hashSenuelo: Promise<string> | undefined;
 
 function puedeIniciarSesion(usuario: UsuarioAutenticado) {
-  return usuario.rol !== 'cooperativa' || usuario.cooperativa_id !== null;
+  if (usuario.rol === 'cooperativa') return usuario.cooperativa_id !== null;
+  return (usuario.rol === 'consumidor' || usuario.rol === 'administrador') && usuario.cooperativa_id === null;
 }
 
 function usuarioDeSesion({ id, nombre, rol, cooperativa_id }: UsuarioAutenticado): UsuarioAutenticado {

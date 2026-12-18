@@ -69,13 +69,16 @@ export async function crearPedido(entrada: NuevoPedido, consumidorId: number): P
 
 function alcanceDe(usuario: UsuarioAutenticado): AlcancePedido {
   if (usuario.rol === 'consumidor') return { rol: 'consumidor', id: usuario.id };
+  if (usuario.rol !== 'cooperativa') {
+    throw new ErrorPedido(403, 'NO_AUTORIZADO', 'La cuenta no tiene acceso a pedidos propios');
+  }
   if (usuario.cooperativa_id === null) {
     throw new ErrorPedido(403, 'NO_AUTORIZADO', 'Se requiere una cooperativa activa');
   }
   return { rol: 'cooperativa', id: usuario.cooperativa_id };
 }
 
-function estadoVisible(estado: CabeceraPersistida['estado']): EstadoPedido {
+export function estadoVisible(estado: CabeceraPersistida['estado']): EstadoPedido {
   return estado === 'confirmado' || estado === 'en_preparacion' ? 'recibido' : estado;
 }
 
