@@ -15,7 +15,7 @@
 - **Instalación reproducible:** `npm --prefix api ci` y `npm --prefix web ci`. Usá la versión de Node indicada en el [README](../README.md).
 - **Arranque:** `npm --prefix api run build`, luego `npm --prefix api start`. En otra terminal, `npm --prefix web run dev`.
 - **Verificación rápida:** `npm --prefix api run test:unit` y `npm --prefix web run check`. En ambos proyectos podés ejecutar `lint`, `typecheck` y `build` por separado.
-- **Integración:** `npm --prefix api run test:integration` o `npm --prefix api run check` con PostgreSQL descartable y migraciones `001` y `002`. [Preparación y variables](postgresql-m6.md#repetir-las-verificaciones-automatizadas)
+- **Integración:** `npm --prefix api run test:integration` o `npm --prefix api run check` con la base exclusiva de pruebas, las migraciones `001` a `004` y el marcador de prueba. [Preparación y variables](../README.md#configuración-local-de-integración-del-backend)
 
 ## Reglas y errores frecuentes
 

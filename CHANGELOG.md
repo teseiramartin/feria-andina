@@ -14,10 +14,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) y las 
 - Ventas por producto y mes de entrega con precio histórico, migración 002 y pruebas de integración del recorrido.
 - Mercado con selector de cooperativas, carrito, login y pantallas privadas conectadas a la API.
 - Recuperación de la sesión al recargar con `GET /auth/me` y cierre mediante `POST /auth/logout`.
+- Nombre visible de la cuenta (migración 003), encabezado fijo con menú móvil y contador del carrito.
+- Dashboard de solo lectura para el rol `administrador` con stock y pedidos por cooperativa (migración 004).
 
 ### Changed
 
 - El login entrega el JWT en una cookie HttpOnly. Los clientes deben conservar la cookie en lugar de enviar `Authorization: Bearer`. El cuerpo del login contiene `usuario` y `expires_in`.
+- El catálogo distingue productos disponibles y agotados. La portada se compacta en móviles y las pantallas comparten un fondo andino sutil.
+- Al agregar productos como comprador, el detalle se abre automáticamente solo si cabe junto al catálogo. En móvil se abre desde el carrito.
+- **Mis pedidos** muestra tarjetas desplegables y carga el historial de diez en diez. **Ventas** permite elegir el mes de entrega o volver a **Todos los meses**.
 
 ### Security
 

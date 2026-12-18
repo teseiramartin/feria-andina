@@ -1,6 +1,6 @@
 # Feria Andina
 
-Las cooperativas publican productos, gestionan pedidos y consultan ventas. Los compradores eligen una cooperativa, arman el carrito y siguen sus pedidos. La web usa React, TypeScript, Redux Toolkit y MUI. La API usa Express y PostgreSQL.
+Las cooperativas publican productos, gestionan pedidos y consultan ventas. Los compradores eligen una cooperativa, arman el carrito y siguen sus pedidos. El administrador consulta el stock y los pedidos de todas las cooperativas en un panel de solo lectura. La web usa React, TypeScript, Redux Toolkit y MUI. La API usa Express y PostgreSQL.
 
 [Instalación](#clonación-e-instalación) · [PostgreSQL](#postgresql-esquema-y-datos-de-ejemplo) · [Arranque](#ejecutar-backend-y-frontend) · [Probar el MVP](#probar-el-mvp-en-el-navegador) · [Tests](#tests-y-cobertura)
 
@@ -52,7 +52,7 @@ Elegí un nombre visible, un correo distinto para cada cuenta y contraseñas de 
 
 ### Dashboard de administración
 
-Una persona autorizada puede [provisionar una cuenta administradora](docs/postgresql-m6.md#provisionar-una-cuenta) nueva con credenciales propias. La migración 004 conserva las cuentas existentes y no otorga privilegios por sí sola. Al ingresar, elegí **Dashboard** y cambiá el filtro de cooperativa para consultar el resumen y ambos listados.
+Una persona autorizada puede [provisionar una cuenta administradora](docs/postgresql-m6.md#provisionar-una-cuenta) nueva con credenciales propias. La migración 004 conserva las cuentas existentes y no otorga privilegios por sí sola. Al ingresar con esa cuenta se abre el **Dashboard**. Cambiá el filtro de cooperativa para consultar el resumen y ambos listados.
 
 El panel es de solo lectura. Incluye cooperativas activas e inactivas, productos sin baja lógica y todos los pedidos, incluidos pendientes y cancelados. Cuenta productos distintos según tengan stock positivo o cero. El stock se ordena de menor a mayor y los pedidos del más reciente al más antiguo.
 
@@ -105,8 +105,10 @@ Abrí [el catálogo por el proxy](http://127.0.0.1:5173/api/productos?cooperativ
 ## Probar el MVP en el navegador
 
 1. **Cooperativa.** Ingresá y creá un producto en **Mis productos** con precio y dos unidades de stock. Cerrá sesión.
-2. **Comprador.** Elegí la cooperativa de ejemplo en el catálogo, agregá una unidad del producto nuevo e ingresá desde el carrito con la cuenta de comprador. Confirmá el pedido. Comprobá que figure como **Recibido** en **Mis pedidos** y que quede una unidad en el catálogo. Cerrá sesión.
-3. **Cooperativa.** Volvé a ingresar. En **Pedidos**, abrí el detalle y marcá **Preparado** y luego **Entregado**. En **Ventas**, filtrá por el mes de entrega y comprobá la cantidad y el importe del producto.
+2. **Comprador.** Elegí la cooperativa de ejemplo y agregá una unidad del producto nuevo. Abrí el carrito del encabezado, elegí **Ingresar para confirmar** e iniciá sesión como comprador. Confirmá el pedido. En **Mis pedidos**, comprobá que figure como **Recibido** y abrí **Ver detalle**. Verificá que quede una unidad en el catálogo. Cerrá sesión.
+3. **Cooperativa.** Volvé a ingresar. En **Pedidos**, abrí el detalle y marcá **Preparado** y luego **Entregado**. En **Ventas**, elegí el **Mes de entrega**, comprobá la cantidad y el importe del producto y volvé a **Todos los meses**.
+
+Si ya ingresaste como comprador, al agregar un producto en una pantalla amplia se abre **Tu pedido** al lado del catálogo. En móvil se actualiza el contador y podés seguir agregando productos hasta que toques el carrito. Al quitar el último producto en el catálogo, el detalle se cierra.
 
 ### Verificar la sesión al recargar
 
@@ -166,5 +168,5 @@ Elegí el comando según lo que quieras verificar. Todos requieren la base de pr
 
 - [Contrato OpenAPI](docs/openapi.yaml) y [ejemplos de la API en PowerShell](docs/postgresql-m6.md#arrancar-la-api-y-probar-el-recorrido).
 - [Preparación inicial de PostgreSQL](docs/postgresql-m4.md) y [migración de cuentas y pedidos](docs/postgresql-m6.md#preparar-postgresql).
-- [Catálogo](docs/catalogo-m3.md), [diseño histórico de pedidos](docs/api-pedidos.md) y [pruebas manuales del MVP](docs/bitacora.md#pruebas-manuales-del-mvp).
+- [Catálogo de M3](docs/catalogo-m3.md), [diseño histórico de pedidos](docs/api-pedidos.md) y [pruebas manuales del MVP](docs/bitacora.md#pruebas-manuales-del-mvp).
 - [Integración continua](.github/workflows/ci.yml), [bitácora de CI](docs/bitacora-m5.md#pipeline) y [evidencias de pruebas](docs/bitacora-m4.md).

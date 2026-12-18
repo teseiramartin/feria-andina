@@ -1,6 +1,6 @@
 # Plan de trabajo · Feria Andina
 
-Entrega individual por excepción del docente. El plan reconstruye el trabajo de integración realizado el 4 de diciembre de 2026 y deja explícitos los pasos de publicación pendientes.
+Entrega individual por excepción del docente. El plan reconstruye la integración de RF1 a RF5 del módulo 6, realizada el 4 de diciembre de 2026.
 
 ## Equipo y roles
 
@@ -12,13 +12,13 @@ Entrega individual por excepción del docente. El plan reconstruye el trabajo de
 
 El orden sigue las dependencias del recorrido, desde el inicio de sesión hasta el informe. Las tallas S/M/L estiman complejidad de forma retrospectiva. El Sprint 1 cubrió la API de cada historia y el Sprint 2, su integración en la web y su validación.
 
-| # | Historia (link al issue) | Estimación | Responsable | Sprint |
+| Issue | Historia | Estimación | Responsable | Sprint |
 |---|---|---|---|---|
-| RF1 | Como comprador o persona de una cooperativa, quiero ingresar con mi cuenta para acceder a las acciones de mi rol. Issue pendiente. | M | Autor | 1 y 2 |
-| RF2 | Como persona de una cooperativa, quiero publicar, editar y dar de baja mis productos para mantener actualizado el catálogo y el stock. Issue pendiente. | M | Autor | 1 y 2 |
-| RF3 | Como comprador, quiero armar y confirmar un pedido de una cooperativa para comprar las unidades disponibles. Issue pendiente. | L | Autor | 1 y 2 |
-| RF4 | Como persona de una cooperativa, quiero avanzar el estado de mis pedidos para registrar cuándo quedan preparados y entregados. Issue pendiente. | M | Autor | 1 y 2 |
-| RF5 | Como persona de una cooperativa, quiero consultar las ventas por producto y mes para saber qué vendí y por cuánto. Issue pendiente. | M | Autor | 1 y 2 |
+| [RF1](https://github.com/teseiramartin/feria-andina/issues/6) | Como comprador o persona de una cooperativa, quiero ingresar con mi cuenta para acceder a las acciones de mi rol. | M | Autor | 1 y 2 |
+| [RF2](https://github.com/teseiramartin/feria-andina/issues/7) | Como persona de una cooperativa, quiero publicar, editar y dar de baja mis productos para mantener actualizado el catálogo y el stock. | M | Autor | 1 y 2 |
+| [RF3](https://github.com/teseiramartin/feria-andina/issues/8) | Como comprador, quiero armar y confirmar un pedido de una cooperativa para comprar las unidades disponibles. | L | Autor | 1 y 2 |
+| [RF4](https://github.com/teseiramartin/feria-andina/issues/9) | Como persona de una cooperativa, quiero avanzar el estado de mis pedidos para registrar cuándo quedan preparados y entregados. | M | Autor | 1 y 2 |
+| [RF5](https://github.com/teseiramartin/feria-andina/issues/10) | Como persona de una cooperativa, quiero consultar las ventas por producto y mes para saber qué vendí y por cuánto. | M | Autor | 1 y 2 |
 
 ### Criterios de aceptación
 
@@ -37,9 +37,9 @@ La consigna fijó la demo de 18 a 20 h y la entrega hasta las 23:59. Los sprints
 
 ## Tablero y acuerdos del equipo
 
-- **Tablero previsto.** GitHub Projects vinculado al repo, con vista Board y columnas **Por hacer → En curso → En revisión → Hecho**. Un issue por historia, campo de talla S/M/L, PR enlazado al issue y automatización para moverlo a **Hecho** al cerrar el issue. La consulta del 4/12 mostró cero issues y cero proyectos vinculados. [Issues](https://github.com/teseiramartin/feria-andina/issues?q=is%3Aissue) · [Projects](https://github.com/teseiramartin/feria-andina/projects)
-- **Ramas y revisión.** La rama de integración actual es `feat/mvp-completo`. Para historias nuevas, la convención del módulo es `feature/<issue>-<nombre>`. En la modalidad individual el autor realiza y registra la revisión humana. Los commits siguen Conventional Commits según [AGENTS.md](../AGENTS.md).
-- **CI y seguimiento.** Conservar los checks obligatorios de Backend y Frontend antes de integrar en `main`. Los puntos de seguimiento registrados fueron el cierre de la API y el recorrido final en Chrome. El cierre de la entrega requiere una corrida verde de M6 en `main` y la validación del README desde un clon limpio. [Workflow](../.github/workflows/ci.yml) · [Protección registrada en M5](bitacora-m5.md#pipeline)
+- **Tablero.** Las cinco historias tienen sus issues cerradas en GitHub. El plan para el [tablero de Feria Andina](https://github.com/users/teseiramartin/projects/1) contemplaba una vista Board con columnas **Por hacer → En curso → En revisión → Hecho**, talla S/M/L, PR enlazado al issue y pase automático a **Hecho** al cerrarlo.
+- **Ramas y revisión.** La rama `feat/mvp-completo` se integró en `main` mediante el [PR #5](https://github.com/teseiramartin/feria-andina/pull/5). El módulo propuso `feature/<issue>-<nombre>` y el proyecto usó el prefijo `feat/` para las funcionalidades. En la modalidad individual el autor realiza y registra la revisión humana. Los commits siguen Conventional Commits según [AGENTS.md](../AGENTS.md).
+- **CI y seguimiento.** La [corrida de M6 en main](https://github.com/teseiramartin/feria-andina/actions/runs/47469538746) pasó los controles de Backend y Frontend. Los puntos de seguimiento registrados fueron el cierre de la API y el recorrido final en Chrome. Queda por confirmar la validación del README de M6 desde un clon limpio. [Workflow](../.github/workflows/ci.yml) · [Protección registrada en M5](bitacora-m5.md#pipeline)
 
 ## Riesgos y cómo los manejamos
 
