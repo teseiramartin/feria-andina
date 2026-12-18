@@ -29,7 +29,7 @@
 .portada {
   margin-top: clamp(0.75rem, 3vw, 1.7rem);
   display: grid;
-  grid-template-columns: 1fr 1.08fr;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
   overflow: hidden;
   position: relative;
   isolation: isolate;
@@ -52,16 +52,18 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  padding: clamp(1.4rem, 5vw, 3.75rem);
+  padding: clamp(1rem, 2.25vw, 1.875rem);
 }
 
 .portadaTexto h1 {
-  max-width: 12ch;
+  font-size: clamp(1.75rem, 3.55vw, 3.125rem);
+  line-height: 1.05;
+  overflow-wrap: anywhere;
   text-wrap: balance;
 }
 
 .portadaFoto {
-  min-height: 19rem;
+  min-height: 10rem;
   position: relative;
 }
 
@@ -83,12 +85,14 @@
 
 @media (max-width: 680px) {
   .portada {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) 27%;
   }
 
-  .portadaFoto {
-    min-height: 8rem;
-    aspect-ratio: 2.8;
+  .portadaTexto h1 {
+    font-size: clamp(1.55rem, 6.8vw, 2rem);
   }
 
+  .portadaFoto img {
+    object-position: 63% center;
+  }
 }

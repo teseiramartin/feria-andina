@@ -51,8 +51,8 @@ export function Mercado() {
       <Box component="section" aria-labelledby="titulo-feria" className={estilos.portada}>
         <div className={estilos.portadaTexto}>
           <Typography component="h1" variant="h1" id="titulo-feria">La feria de las cooperativas</Typography>
-          <Typography sx={{ maxWidth: '34ch', my: 2 }}>
-            Elegí una cooperativa y hacé tu pedido directo a quienes producen.
+          <Typography sx={{ maxWidth: '54ch', mt: 1, mb: 1.5 }}>
+            Comprá directo a quienes producen.
           </Typography>
           <Button href="#catalogo" color="inherit" variant="outlined">Ver productos</Button>
         </div>
