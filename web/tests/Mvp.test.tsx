@@ -267,20 +267,71 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     montar('/', 'consumidor');
     const agregar = await screen.findByRole('button', { name: 'Agregar Maíz morado al pedido' });
     fireEvent.click(screen.getByRole('button', { name: 'Carrito, 0 unidades' }));
-    const panel = within(screen.getByRole('complementary', { name: 'Tu pedido' }));
-    expect(await panel.findByText('Volver al catálogo')).toBeDefined();
-    expect(document.activeElement).toBe(panel.getByRole('heading', { name: 'Tu pedido' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('complementary')).toBeNull();
+    agregar.focus();
     fireEvent.click(agregar);
+    const panel = within(screen.getByRole('complementary', { name: 'Tu pedido' }));
+    expect(await panel.findByText('Confirmar pedido')).toBeDefined();
+    expect(panel.queryByText('Seguir explorando')).toBeNull();
+    expect(document.activeElement).toBe(agregar);
+    expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(agregar);
     expect(screen.getByRole('button', { name: 'Carrito, 2 unidades' })).toBeDefined();
     expect(panel.getByText(/Total estimado.*51,00/)).toBeDefined();
     fireEvent.click(panel.getByRole('button', { name: /Reducir cantidad/ }));
     expect(screen.getByRole('button', { name: 'Carrito, 1 unidad' })).toBeDefined();
     fireEvent.click(panel.getByRole('button', { name: /Quitar Maíz/ }));
-    fireEvent.keyDown(panel.getByRole('heading', { name: 'Tu pedido' }), { key: 'Escape' });
     expect(screen.queryByRole('complementary')).toBeNull();
+    expect(screen.queryByText('Agregá un producto desde el catálogo.')).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Carrito, 0 unidades' }));
+  });
+
+  it('reabre el lateral al agregar después de cerrarlo y conserva el acceso por teclado', async () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      media, matches: media.includes('min-width'), addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }));
+    simularCatalogo();
+    montar('/', 'consumidor');
+    const agregar = await screen.findByRole('button', { name: /Agregar Maíz/ });
+    fireEvent.click(agregar);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar pedido' }));
+    expect(screen.queryByRole('complementary')).toBeNull();
+    fireEvent.click(agregar);
+    expect(screen.getByText(/Total estimado.*51,00/)).toBeDefined();
+    const carrito = screen.getByRole('button', { name: 'Carrito, 2 unidades' });
+    fireEvent.click(carrito);
+    carrito.focus();
+    fireEvent.click(carrito);
+    const titulo = screen.getByRole('heading', { name: 'Tu pedido' });
+    expect(document.activeElement).toBe(titulo);
+    fireEvent.keyDown(titulo, { key: 'Escape' });
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(document.activeElement).toBe(carrito);
+  });
+
+  it('cierra el carrito móvil al quitar el último producto del catálogo', async () => {
+    simularCatalogo();
+    montar('/', 'consumidor');
+    fireEvent.click(await screen.findByRole('button', { name: /Agregar Maíz/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Tu pedido' });
+    expect(within(panel).queryByText('Seguir explorando')).toBeNull();
+    fireEvent.click(within(panel).getByRole('button', { name: /Quitar Maíz/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('Agregá un producto desde el catálogo.')).toBeNull();
+  });
+
+  it('en Mis pedidos conserva el carrito vacío y el enlace de vuelta al catálogo', async () => {
+    simularApi((ruta) => ruta === '/api/pedidos?limite=10' ? respuesta(historialVacio) : respuesta([]));
+    const store = montar('/mis-pedidos', 'consumidor');
+    act(() => { store.dispatch(agregarProducto({ cooperativa, producto })); });
+    fireEvent.click(screen.getByRole('button', { name: 'Carrito, 1 unidad' }));
+    const panel = within(await screen.findByRole('dialog', { name: 'Tu pedido' }));
+    expect(panel.queryByText('Seguir explorando')).toBeNull();
+    expect(panel.getByRole('button', { name: 'Confirmar pedido' })).toBeDefined();
+    fireEvent.click(panel.getByRole('button', { name: /Quitar Maíz/ }));
+    expect(panel.getByText('Agregá un producto desde el catálogo.')).toBeDefined();
+    fireEvent.click(panel.getByRole('button', { name: 'Volver al catálogo' }));
+    expect(window.location.pathname).toBe('/');
   });
 
   it('respeta la cooperativa elegida durante la confirmación y permite iniciar otro pedido en el lateral', async () => {
@@ -299,7 +350,6 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     });
     montar('/', 'consumidor');
     fireEvent.click(await screen.findByRole('button', { name: /Agregar Maíz/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Carrito, 1 unidad' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar pedido' }));
     fireEvent.change(screen.getByLabelText('Cooperativa'), { target: { value: String(otraCooperativa.id) } });
     expect(await screen.findByRole('button', { name: /Agregar Sal/ })).toHaveProperty('disabled', true);
@@ -353,7 +403,6 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     });
     const store = montar('/', 'consumidor');
     fireEvent.click(await screen.findByRole('button', { name: 'Agregar Maíz morado al pedido' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Carrito, 1 unidad' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar pedido' }));
     expect(await screen.findByText(/El stock cambió/)).toBeDefined();
     expect(store.getState().carrito.borrador?.id).toBe(12);

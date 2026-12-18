@@ -30,8 +30,10 @@ const rutasPrivadas: { ruta: string; etiqueta: string; rol: Rol; pantalla: React
   { ruta: '/cooperativa/ventas', etiqueta: 'Ventas', rol: 'cooperativa', pantalla: <Ventas /> },
 ];
 
-function Pantalla({ ruta, rol, integrado }: { ruta: string; rol: Rol | undefined; integrado: boolean }) {
-  if (ruta === '/') return <Mercado integrado={integrado} />;
+function Pantalla({ ruta, rol, integrado, abrirPedido }: {
+  ruta: string; rol: Rol | undefined; integrado: boolean; abrirPedido: () => void;
+}) {
+  if (ruta === '/') return <Mercado integrado={integrado} abrirPedido={abrirPedido} />;
   if (ruta === '/ingresar' && !rol) {
     const volverAlPedido = new URLSearchParams(window.location.search).get('volver') === 'pedido';
     return volverAlPedido ? <Ingreso destino="/?pedido=1" rolRequerido="consumidor" /> : <Ingreso />;
@@ -71,7 +73,9 @@ export function App() {
   const [panel, cambiarPanel] = useState({ ruta, rol, abierto: false });
   const puedeComprar = !rol || rol === 'consumidor';
   const abierto = puedeComprar && panel.abierto;
-  const integrado = abierto && amplio && ruta === '/';
+  const enCatalogo = ruta === '/';
+  const integrado = abierto && amplio && enCatalogo;
+  const carritoVacioEnCatalogo = enCatalogo && !hayLineas && !abierto;
   // Al volver del ingreso, el mismo carrito se abre únicamente para el comprador.
   if (panel.ruta !== ruta || panel.rol !== rol) {
     const volver = ruta === '/' && rol === 'consumidor' && hayLineas
@@ -80,6 +84,9 @@ export function App() {
   }
   function alternarPedido() {
     if (!enviando) cambiarPanel({ ruta, rol, abierto: !abierto });
+  }
+  function abrirPedido() {
+    if (!abierto && !enviando && rol === 'consumidor') cambiarPanel({ ruta, rol, abierto: true });
   }
   useEffect(() => {
     if (catalogo.estado === 'listo' && catalogo.consulta) {
@@ -146,16 +153,17 @@ export function App() {
       <a href="#contenido-principal" className={estilos.salto}>Saltar al contenido</a>
       <Encabezado ruta={ruta} rol={rol} opciones={rutasPrivadas.filter((item) => item.rol === rol)}
         saliendo={salida === 'enviando' || enviando} salir={salir}
-        carrito={puedeComprar && <BotonCarrito abierto={abierto} alternar={alternarPedido} />} />
+        carrito={puedeComprar && <BotonCarrito abierto={abierto}
+          alternar={carritoVacioEnCatalogo ? undefined : alternarPedido} />} />
       {rol && salida === 'error' && <Alert severity="error">No se pudo cerrar la sesión. Volvé a intentarlo.</Alert>}
       <main id="contenido-principal" ref={principal} tabIndex={-1} className={estilos.principal}>
         <Suspense fallback={<Container className={estilos.contenido}>
           <Typography role="status">Cargando página…</Typography>
         </Container>}>
-          <Pantalla key={ruta} ruta={ruta} rol={rol} integrado={integrado} />
+          <Pantalla key={ruta} ruta={ruta} rol={rol} integrado={integrado} abrirPedido={abrirPedido} />
         </Suspense>
       </main>
-      {abierto && <DetallePedido integrado={integrado} cerrar={alternarPedido} />}
+      {abierto && <DetallePedido integrado={integrado} enCatalogo={enCatalogo} cerrar={alternarPedido} />}
     </>
   );
 }
