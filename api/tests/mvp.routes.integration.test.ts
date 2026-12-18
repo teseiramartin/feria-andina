@@ -12,10 +12,10 @@ let cerrarAplicacion: (() => Promise<void>) | undefined;
 let contrasenaHash: string;
 const contrasena = randomBytes(18).toString('hex');
 const cuentas = {
-  comprador: { correo: 'comprador@example.test', id: 1, rol: 'consumidor', cooperativa_id: null },
-  cooperativa: { correo: 'feria@example.test', id: 2, rol: 'cooperativa', cooperativa_id: 1 },
-  otraCooperativa: { correo: 'otra@example.test', id: 3, rol: 'cooperativa', cooperativa_id: 2 },
-  otroComprador: { correo: 'otro@example.test', id: 4, rol: 'consumidor', cooperativa_id: null },
+  comprador: { correo: 'comprador@example.test', id: 1, nombre: 'Ana López', rol: 'consumidor', cooperativa_id: null },
+  cooperativa: { correo: 'feria@example.test', id: 2, nombre: 'Sol de la Puna', rol: 'cooperativa', cooperativa_id: 1 },
+  otraCooperativa: { correo: 'otra@example.test', id: 3, nombre: 'Las Yungas', rol: 'cooperativa', cooperativa_id: 2 },
+  otroComprador: { correo: 'otro@example.test', id: 4, nombre: 'Pablo Gil', rol: 'consumidor', cooperativa_id: null },
 };
 
 beforeAll(async () => {
@@ -41,9 +41,10 @@ beforeEach(async () => {
     [cuentas.cooperativa.correo, contrasenaHash],
   );
   await pool.query(
-    `INSERT INTO usuarios (id, rol, correo, contrasena_hash, cooperativa_id) VALUES
-       (3, 'cooperativa', $1, $3, 2), (4, 'consumidor', $2, $3, NULL)`,
-    [cuentas.otraCooperativa.correo, cuentas.otroComprador.correo, contrasenaHash],
+    `INSERT INTO usuarios (id, rol, correo, contrasena_hash, cooperativa_id, nombre) VALUES
+       (3, 'cooperativa', $1, $3, 2, $4), (4, 'consumidor', $2, $3, NULL, $5)`,
+    [cuentas.otraCooperativa.correo, cuentas.otroComprador.correo, contrasenaHash,
+      cuentas.otraCooperativa.nombre, cuentas.otroComprador.nombre],
   );
 });
 
@@ -92,12 +93,32 @@ describe('RF1–RF5 con PostgreSQL real, sin mocks', () => {
     const { correo, ...usuario } = cuentas.comprador;
     const ingreso = await navegador.post('/auth/login').set('X-Feria-CSRF', '1').send({ correo, contrasena }).expect(200);
     expect(ingreso.body).not.toHaveProperty('token');
+    expect(ingreso.body.usuario).toEqual(usuario);
     const sesion = await navegador.get('/auth/me').expect(200);
     expect(sesion.body.usuario).toEqual(usuario);
     await navegador.post('/auth/logout').expect(403);
     await navegador.get('/auth/me').expect(200);
     await navegador.post('/auth/logout').set('X-Feria-CSRF', '1').expect(204);
     await navegador.get('/auth/me').expect(401);
+  });
+
+  it('lee el nombre vigente al recuperar una sesión y al cambiar de cuenta', async () => {
+    const navegador = request.agent(app);
+    const { correo, ...usuario } = cuentas.cooperativa;
+    const nombre = 'Cooperativa de artesanas de la Quebrada de Humahuaca';
+    await navegador.post('/auth/login').set('X-Feria-CSRF', '1').send({ correo, contrasena }).expect(200);
+    await pool.query('UPDATE usuarios SET nombre = $1 WHERE id = $2', [nombre, usuario.id]);
+    const sesion = await navegador.get('/auth/me').expect(200);
+    expect(sesion.body.usuario).toEqual({ ...usuario, nombre });
+    await navegador.post('/auth/logout').set('X-Feria-CSRF', '1').expect(204);
+    await navegador.post('/auth/login').set('X-Feria-CSRF', '1').send({ correo: cuentas.comprador.correo, contrasena }).expect(200);
+    const nueva = await navegador.get('/auth/me').expect(200);
+    expect(nueva.body.usuario.nombre).toBe(cuentas.comprador.nombre);
+  });
+
+  it('rechaza nombres de cuenta compuestos solo por espacios', async () => {
+    await expect(pool.query('UPDATE usuarios SET nombre = $1 WHERE id = $2', [' \t ', cuentas.comprador.id]))
+      .rejects.toMatchObject({ code: '23514', constraint: 'usuarios_nombre_visible' });
   });
 
   it('autentica los dos roles y da el mismo error para contraseña incorrecta, cuenta desconocida y deshabilitada', async () => {

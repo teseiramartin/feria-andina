@@ -51,7 +51,7 @@ describe('autenticación y rol antes de analizar el cuerpo (unitarios; usuario s
     expect(buscarUsuario).toHaveBeenCalledWith(1);
   });
   it('rechaza rol cooperativa antes de analizar JSON malformado', async () => {
-    buscarUsuario.mockResolvedValue({ id: 1, rol: 'cooperativa', cooperativa_id: 1 });
+    buscarUsuario.mockResolvedValue({ id: 1, nombre: 'Sol de la Puna', rol: 'cooperativa', cooperativa_id: 1 });
     const respuesta = await request(app).post('/pedidos').set('X-Feria-CSRF', '1').set('Cookie', 'feria_sesion=' + await token())
       .set('Content-Type', 'application/json').send('{');
     expect(respuesta.status).toBe(403);
@@ -60,7 +60,7 @@ describe('autenticación y rol antes de analizar el cuerpo (unitarios; usuario s
     ['application/json', '{', 400], ['text/plain', '{}', 415],
     ['application/json', JSON.stringify({ relleno: 'x'.repeat(16 * 1024) }), 413],
   ])('consumidor: formato %s produce %s', async (tipo, cuerpo, estado) => {
-    buscarUsuario.mockResolvedValue({ id: 1, rol: 'consumidor', cooperativa_id: null });
+    buscarUsuario.mockResolvedValue({ id: 1, nombre: 'Ana López', rol: 'consumidor', cooperativa_id: null });
     const respuesta = await request(app).post('/pedidos').set('X-Feria-CSRF', '1').set('Cookie', 'feria_sesion=' + await token())
       .set('Content-Type', tipo).send(cuerpo);
     expect(respuesta.status).toBe(estado);
@@ -76,7 +76,7 @@ describe('autenticación y rol antes de analizar el cuerpo (unitarios; usuario s
     expect(buscarUsuario).not.toHaveBeenCalled();
   });
   it('admite exactamente 16 KiB y rechaza un byte adicional antes de validar campos', async () => {
-    buscarUsuario.mockResolvedValue({ id: 1, rol: 'consumidor', cooperativa_id: null });
+    buscarUsuario.mockResolvedValue({ id: 1, nombre: 'Ana López', rol: 'consumidor', cooperativa_id: null });
     const credencial = await token();
     const limite = '{}'.padEnd(16 * 1024, ' ');
     const aceptadoPorParser = await request(app).post('/pedidos').set('X-Feria-CSRF', '1').set('Cookie', 'feria_sesion=' + credencial)

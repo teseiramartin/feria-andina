@@ -33,6 +33,32 @@
   gap: 0.25rem;
 }
 
+.cuenta {
+  color: var(--mui-palette-text-primary);
+  font-weight: 650;
+}
+
+.horizontal .cuenta {
+  order: 1;
+  max-width: clamp(8rem, 15vw, 14rem);
+  margin-left: 0.75rem;
+  padding-left: 1rem;
+  border-left: 1px solid var(--mui-palette-divider);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.horizontal button {
+  order: 2;
+}
+
+.vertical .cuenta {
+  padding: 0 1rem 1rem;
+  border-bottom: 1px solid var(--mui-palette-divider);
+  overflow-wrap: anywhere;
+}
+
 .vertical {
   display: grid;
   gap: 0.5rem;

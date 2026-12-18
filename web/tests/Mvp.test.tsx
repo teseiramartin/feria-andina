@@ -27,7 +27,7 @@ const items = [{ id: 1, pedido_id: 12, producto_id: 8, cantidad: 1, precio_unita
 function sesion(rol: Rol): Sesion {
   return {
     expires_in: 3600,
-    usuario: { id: 5, rol, cooperativa_id: rol === 'cooperativa' ? 1 : null },
+    usuario: { id: 5, nombre: rol === 'cooperativa' ? 'Artesanas de la Quebrada' : 'Ana López', rol, cooperativa_id: rol === 'cooperativa' ? 1 : null },
   };
 }
 
@@ -87,6 +87,7 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     boton.focus();
     fireEvent.click(boton);
     const menu = await screen.findByRole('dialog', { name: 'Menú de Feria Andina' });
+    expect(within(menu).getByText('Artesanas de la Quebrada')).toBeDefined();
     expect(within(menu).getByRole('link', { name: 'Ventas' })).toBeDefined();
     expect(within(menu).queryByRole('link', { name: 'Mis pedidos' })).toBeNull();
     fireEvent.keyDown(menu, { key: 'Escape' });
@@ -103,6 +104,7 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     expect(screen.getByRole('status').textContent).toContain('Verificando');
     expect(screen.queryByText('Ingresar')).toBeNull();
     expect(await screen.findByRole('link', { name: 'Ventas' })).toBeDefined();
+    expect(screen.getByText('Artesanas de la Quebrada')).toBeDefined();
     const consultas = fetchSimulado.mock.calls.filter(([url]) => url === '/api/auth/me');
     expect(consultas).toHaveLength(1);
     expect(store.getState().sesion.actual).not.toHaveProperty('token');
@@ -153,8 +155,10 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     expect(await screen.findByText(/Tus pedidos aparecerán/)).toBeDefined();
     expect(window.location.pathname).toBe('/mis-pedidos');
     expect(screen.queryByRole('link', { name: 'Ventas' })).toBeNull();
+    expect(screen.getByText('Ana López')).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
     await waitFor(() => expect(store.getState().sesion.actual).toBeNull());
+    expect(screen.queryByText('Ana López')).toBeNull();
     expect(window.location.pathname).toBe('/');
   });
 
@@ -172,6 +176,7 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
     const store = montar('/cooperativa/ventas', 'cooperativa');
     expect(await screen.findByText(/Tu sesión venció/)).toBeDefined();
     expect(store.getState().sesion.actual).toBeNull();
+    expect(screen.queryByText('Artesanas de la Quebrada')).toBeNull();
     expect(window.location.pathname).toBe('/cooperativa/ventas');
   });
 

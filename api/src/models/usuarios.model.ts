@@ -7,7 +7,7 @@ interface UsuarioConCredenciales extends UsuarioAutenticado {
 
 export async function buscarUsuarioHabilitado(id: number): Promise<UsuarioAutenticado | undefined> {
   const filas = await consultar<UsuarioAutenticado>(
-    `SELECT u.id, u.rol, c.id AS cooperativa_id
+    `SELECT u.id, u.nombre, u.rol, c.id AS cooperativa_id
      FROM usuarios u LEFT JOIN cooperativas c ON c.id = u.cooperativa_id AND c.activa
      WHERE u.id = $1 AND u.habilitado`, [id],
   );
@@ -16,7 +16,7 @@ export async function buscarUsuarioHabilitado(id: number): Promise<UsuarioAutent
 
 export async function buscarCredenciales(correo: string): Promise<UsuarioConCredenciales | undefined> {
   const filas = await consultar<UsuarioConCredenciales>(
-    `SELECT u.id, u.rol, c.id AS cooperativa_id, u.contrasena_hash
+    `SELECT u.id, u.nombre, u.rol, c.id AS cooperativa_id, u.contrasena_hash
      FROM usuarios u LEFT JOIN cooperativas c ON c.id = u.cooperativa_id AND c.activa
      WHERE u.correo = $1 AND u.habilitado AND u.contrasena_hash IS NOT NULL`, [correo],
   );

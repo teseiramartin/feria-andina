@@ -3,10 +3,13 @@
 ## Preparar PostgreSQL
 
 1. Identificá la instancia y la base con `SELECT current_database(), current_user, inet_server_port(), current_setting('data_directory');`.
-2. En un esquema M4 existente y autorizado, ejecutá solo la [migración 002](postgresql-m6-002.sql) como administrador. Para una instalación nueva, seguí la [preparación del README](../README.md#postgresql-esquema-y-datos-de-ejemplo). En Windows, desde la raíz y reemplazando puerto y usuario por los de esa instancia, el comando es `psql -X -h 127.0.0.1 -p <puerto> -U <administrador> -d feria_andina_m4 -W -v ON_ERROR_STOP=1 -f docs/postgresql-m6-002.sql`.
-3. Confirmá que `SELECT version FROM public.migraciones ORDER BY version;` devuelve `001` y `002`. La API usa el rol `feria_andina_m4_app`.
+2. Para una instalación nueva, seguí la [preparación del README](../README.md#postgresql-esquema-y-datos-de-ejemplo). En bases ya creadas, hacé una copia de seguridad y consultá `SELECT version FROM public.migraciones ORDER BY version;` en cada una antes de aplicar cambios.
+3. En las bases de desarrollo y de pruebas aplicá como administrador solo las migraciones pendientes en orden. Si tenés la 001, ejecutá [002](postgresql-m6-002.sql) y luego [003](postgresql-003-nombre.sql). Si ya tenés la 002, aplicá únicamente la 003. Desde la raíz podés usar `psql -X -h 127.0.0.1 -p <puerto> -U <administrador> -d <base> -W -v ON_ERROR_STOP=1 -f docs/postgresql-003-nombre.sql` para esta última.
+4. Verificá que figuren `001`, `002` y `003` en `public.migraciones`. La API usa el rol `feria_andina_m4_app`.
 
-La migración agrega credenciales, pertenencia y fecha de entrega, preserva los registros existentes y ajusta la secuencia de productos si había IDs cargados a mano. Las cuentas anteriores pueden seguir sin credenciales hasta su provisión. Los pedidos históricos `confirmado` y `en_preparacion` se muestran como `recibido` y pueden avanzar a `preparado`. Los entregados sin fecha comprobable quedan fuera de ventas.
+La migración 002 agrega credenciales, pertenencia y fecha de entrega, preserva los registros existentes y ajusta la secuencia de productos si había IDs cargados a mano. Las cuentas anteriores pueden seguir sin credenciales hasta su provisión. Los pedidos históricos `confirmado` y `en_preparacion` se muestran como `recibido` y pueden avanzar a `preparado`. Los entregados sin fecha comprobable quedan fuera de ventas.
+
+La 003 agrega `usuarios.nombre` para el encabezado. Para cuentas existentes toma el nombre de la cooperativa asociada o el alias del correo sin dominio ni sufijo de dirección. Si ambos faltan, usa el rol y el ID. Revisá los nombres con `SELECT id, nombre FROM public.usuarios ORDER BY id;`. Podés corregirlos como administrador sin cambiar credenciales. La sesión recupera el nombre vigente al recargar la página.
 
 El rol de aplicación recibe permiso para insertar productos y usar su secuencia, actualizar nombre, precio, stock y actividad, y actualizar estado y fechas de pedidos. Las bajas de producto son lógicas. La gestión de cuentas y de su pertenencia queda en manos del administrador.
 
@@ -28,6 +31,7 @@ try {
     $cuentaM6 = @{
         rol = $rolM6
         id = [int](Read-Host 'ID del usuario')
+        nombre = Read-Host 'Nombre visible de la cuenta'
         correo = Read-Host 'Correo'
         contrasena = Read-Host 'Contraseña de la cuenta de demo' -MaskInput
         cooperativaId = if ($rolM6 -ceq 'cooperativa') { [int](Read-Host 'ID de la cooperativa activa') } else { $null }
@@ -37,25 +41,26 @@ import { readFileSync } from "node:fs";
 import { hash } from "bcryptjs";
 import pg from "pg";
 const datos = JSON.parse(readFileSync(0, "utf8"));
+const nombre = datos.nombre.trim();
 const correo = datos.correo.trim().toLowerCase();
 const bytes = Buffer.byteLength(datos.contrasena, "utf8");
 if (!["consumidor", "cooperativa"].includes(datos.rol) || !Number.isInteger(datos.id) || datos.id < 1 ||
-    correo.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo) || bytes < 12 || bytes > 72) {
-  throw new Error("Cuenta inválida. Usá una contraseña de 12 a 72 bytes.");
+    !nombre || correo.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo) || bytes < 12 || bytes > 72) {
+  throw new Error("Cuenta inválida. Revisá el nombre, el correo y la contraseña de 12 a 72 bytes.");
 }
 const cliente = new pg.Client();
 try {
   await cliente.connect();
   const { rowCount } = await cliente.query(
-    `INSERT INTO public.usuarios AS u (id, rol, correo, contrasena_hash, cooperativa_id)
-     SELECT $1, $2, $3, $4, $5::integer
+    `INSERT INTO public.usuarios AS u (id, rol, correo, contrasena_hash, cooperativa_id, nombre)
+     SELECT $1, $2, $3, $4, $5::integer, $6
      WHERE $5::integer IS NULL
         OR EXISTS (SELECT 1 FROM public.cooperativas WHERE id = $5 AND activa)
      ON CONFLICT (id) DO UPDATE
        SET correo = EXCLUDED.correo, contrasena_hash = EXCLUDED.contrasena_hash,
-           cooperativa_id = EXCLUDED.cooperativa_id
+           cooperativa_id = EXCLUDED.cooperativa_id, nombre = EXCLUDED.nombre
      WHERE u.rol = EXCLUDED.rol AND u.correo IS NULL AND u.habilitado`,
-    [datos.id, datos.rol, correo, await hash(datos.contrasena, 12), datos.cooperativaId],
+    [datos.id, datos.rol, correo, await hash(datos.contrasena, 12), datos.cooperativaId, nombre],
   );
   if (rowCount !== 1) throw new Error("No se pudo provisionar la cuenta elegida");
   console.log("Cuenta provisionada");
@@ -139,4 +144,4 @@ Invoke-RestMethod "$apiM6/auth/logout" -Method Post -Headers $csrfM6 -WebSession
 
 ## Repetir las verificaciones automatizadas
 
-Ejecutá `npm --prefix api run lint`, `npm --prefix api run typecheck`, `npm --prefix api run build` y `npm --prefix api run test:unit`. Para integrar, prepará una instancia PostgreSQL exclusivamente de pruebas con 001, 002 y [el marcador y los permisos del rol de prueba](postgresql-m4-test.sql). Configurá `NODE_ENV=test`, `PRUEBAS_POSTGRES=CONFIRMO_BASE_M4_TEST`, `TEST_PGHOST=127.0.0.1`, `TEST_PGPORT`, `TEST_PGDATABASE=feria_andina_m4_test`, `TEST_PGUSER=feria_andina_m4_pruebas` y `TEST_PGPASSWORD` en esa terminal. Desde la raíz, ejecutá `npm --prefix api run test:integration` o `npm --prefix api run check` para la verificación completa. La suite repone datos y modifica triggers en la base de prueba.
+Ejecutá `npm --prefix api run lint`, `npm --prefix api run typecheck`, `npm --prefix api run build` y `npm --prefix api run test:unit`. Para integrar, prepará una instancia PostgreSQL exclusivamente de pruebas con las migraciones 001, 002 y 003 y [el marcador y los permisos del rol de prueba](postgresql-m4-test.sql). Configurá `NODE_ENV=test`, `PRUEBAS_POSTGRES=CONFIRMO_BASE_M4_TEST`, `TEST_PGHOST=127.0.0.1`, `TEST_PGPORT`, `TEST_PGDATABASE=feria_andina_m4_test`, `TEST_PGUSER=feria_andina_m4_pruebas` y `TEST_PGPASSWORD` en esa terminal. Desde la raíz, ejecutá `npm --prefix api run test:integration` o `npm --prefix api run check` para la verificación completa. La suite repone datos y modifica triggers en la base de prueba.

@@ -13,11 +13,15 @@ function puedeIniciarSesion(usuario: UsuarioAutenticado) {
   return usuario.rol !== 'cooperativa' || usuario.cooperativa_id !== null;
 }
 
+function usuarioDeSesion({ id, nombre, rol, cooperativa_id }: UsuarioAutenticado): UsuarioAutenticado {
+  return { id, nombre, rol, cooperativa_id };
+}
+
 export function recuperarSesion(usuario: UsuarioAutenticado, expiresIn: number): Sesion {
   if (!puedeIniciarSesion(usuario)) {
     throw new ErrorPedido(401, 'NO_AUTENTICADO', 'La sesión ya no está disponible');
   }
-  return { usuario, expires_in: expiresIn };
+  return { usuario: usuarioDeSesion(usuario), expires_in: expiresIn };
 }
 
 export async function iniciarSesion({ correo, contrasena }: EntradaLogin): Promise<Sesion & { token: string }> {
@@ -39,6 +43,6 @@ export async function iniciarSesion({ correo, contrasena }: EntradaLogin): Promi
   return {
     token,
     expires_in: DURACION_SESION_SEGUNDOS,
-    usuario: { id: cuenta.id, rol: cuenta.rol, cooperativa_id: cuenta.cooperativa_id },
+    usuario: usuarioDeSesion(cuenta),
   };
 }
