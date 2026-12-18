@@ -1,7 +1,10 @@
 import type { ManejadorApi } from '../types/autenticacion.js';
-import { MAXIMO_ENTERO, MAXIMO_ITEMS, type EstadoGestion, type ManejadorPedido, type NuevoPedido } from '../types/pedido.js';
+import {
+  MAXIMO_ENTERO, MAXIMO_ITEMS, PEDIDOS_POR_PAGINA, type EstadoGestion,
+  type ManejadorListadoPedidos, type ManejadorPedido, type NuevoPedido,
+} from '../types/pedido.js';
 import { validarCantidad } from '../services/stock.service.js';
-import { camposExactos, entradaInvalida as invalido, esObjeto as objeto } from './validacion.middleware.js';
+import { camposExactos, entradaInvalida as invalido, esObjeto as objeto, validarIdRuta } from './validacion.middleware.js';
 
 function identificador(valor: unknown): number {
   if (typeof valor !== 'number' || !Number.isInteger(valor) || valor < 1 || valor > MAXIMO_ENTERO) {
@@ -34,6 +37,20 @@ export function validarEntradaPedido(valor: unknown): NuevoPedido {
 
 export const validarPedido: ManejadorPedido = (req, res, next) => {
   res.locals.entrada = validarEntradaPedido(req.body);
+  next();
+};
+
+export const validarListadoPedidos: ManejadorListadoPedidos = (req, res, next) => {
+  const consulta = req.query;
+  if (Object.keys(consulta).length === 0) {
+    res.locals.paginacion = null;
+    return next();
+  }
+  if (consulta.limite !== String(PEDIDOS_POR_PAGINA)
+    || (!camposExactos(consulta, ['limite']) && !camposExactos(consulta, ['limite', 'cursor']))) {
+    invalido(`El historial admite únicamente limite=${PEDIDOS_POR_PAGINA} y un cursor opcional`);
+  }
+  res.locals.paginacion = { cursor: consulta.cursor === undefined ? null : validarIdRuta(consulta.cursor) };
   next();
 };
 

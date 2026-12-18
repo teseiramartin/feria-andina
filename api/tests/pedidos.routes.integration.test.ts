@@ -52,6 +52,56 @@ async function estadoPersistido() {
   return resultado.rows[0];
 }
 
+describe('Historial del comprador con PostgreSQL real', () => {
+  function consultar(ruta: string) {
+    return request(app).get(ruta).set('Cookie', 'feria_sesion=' + jwtConsumidor);
+  }
+
+  it('pagina por fecha e id sin duplicar ni omitir pedidos aunque se agregue uno al inicio', async () => {
+    if (!pool) throw new Error('No se preparó PostgreSQL de prueba');
+    await pool.query(`INSERT INTO pedidos (id, consumidor_id, cooperativa_id, total, fecha_creacion)
+      SELECT n, 1, 1, 0.10, TIMESTAMPTZ '2026-12-01 12:00:00+00'
+        + CASE WHEN n <= 9 THEN 3 WHEN n = 10 THEN 2 ELSE 1 END * INTERVAL '1 microsecond'
+      FROM generate_series(1, 12) AS n`);
+    await pool.query('UPDATE cooperativas SET activa = false WHERE id = 1');
+    const primera = await consultar('/pedidos?limite=10').expect(200);
+    expect(primera.body.pedidos.map((pedido: { id: number }) => pedido.id)).toEqual([9, 8, 7, 6, 5, 4, 3, 2, 1, 10]);
+    expect(primera.body.pedidos[0]).toMatchObject({ cooperativa_nombre: 'Cooperativa test', total: 0.1 });
+    expect(primera.body.siguiente_cursor).toBe(12);
+
+    await pool.query(`INSERT INTO pedidos (id, consumidor_id, cooperativa_id, total, fecha_creacion)
+      VALUES (13, 1, 2, 100, '2026-12-02 12:00:00+00')`);
+    const siguiente = await consultar('/pedidos?limite=10&cursor=12').expect(200);
+    expect(siguiente.body.pedidos.map((pedido: { id: number }) => pedido.id)).toEqual([12, 11]);
+    expect(siguiente.body.siguiente_cursor).toBeNull();
+    expect((await consultar('/pedidos').expect(200)).body).toHaveLength(13);
+  });
+
+  it('aísla el listado y devuelve el mismo 404 para un cursor ajeno o inexistente', async () => {
+    if (!pool) throw new Error('No se preparó PostgreSQL de prueba');
+    await pool.query("UPDATE usuarios SET rol = 'consumidor' WHERE id = 2");
+    await pool.query('INSERT INTO pedidos (id, consumidor_id, cooperativa_id, total) VALUES (45, 2, 1, 0.10)');
+    expect((await consultar('/pedidos?limite=10').expect(200)).body).toEqual({ pedidos: [], siguiente_cursor: null });
+    const ajeno = await consultar('/pedidos?limite=10&cursor=45').expect(404);
+    const inexistente = await consultar('/pedidos?limite=10&cursor=46').expect(404);
+    expect(ajeno.body).toEqual(inexistente.body);
+    await consultar('/pedidos/45').expect(404);
+  });
+
+  it('muestra nombre y precio histórico en confirmación y detalle incluso tras la baja del producto', async () => {
+    if (!pool) throw new Error('No se preparó PostgreSQL de prueba');
+    const pedido = await crear().expect(201);
+    await pool.query('UPDATE productos SET precio = 99 WHERE id = 7');
+    const confirmado = await request(app).post(`/pedidos/${pedido.body.id}/confirmacion`)
+      .set('X-Feria-CSRF', '1').set('Cookie', 'feria_sesion=' + jwtConsumidor).expect(200);
+    expect(confirmado.body.items[0]).toMatchObject({ producto_nombre: 'Producto test', cantidad: 1, precio_unitario: 0.1 });
+    await pool.query('UPDATE productos SET activo = false WHERE id = 7');
+    const detalle = await consultar(`/pedidos/${pedido.body.id}`).expect(200);
+    expect(detalle.body.items).toEqual(confirmado.body.items);
+    expect(detalle.body.total).toBe(0.1);
+  });
+});
+
 describe('POST /pedidos con PostgreSQL real, sin mocks', () => {
   it('el catálogo sigue siendo público y conserva los productos con stock cero', async () => {
     const respuesta = await request(app).get('/productos?cooperativaId=1');

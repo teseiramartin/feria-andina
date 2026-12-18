@@ -12,10 +12,14 @@ interface CabeceraPedido {
   fecha_actualizacion: Date;
 }
 
-export interface DetallePersistido extends ItemNuevoPedido {
+interface DetalleCreado extends ItemNuevoPedido {
   id: number;
   pedido_id: number;
   precio_unitario: string;
+}
+
+export interface DetallePersistido extends DetalleCreado {
+  producto_nombre: string;
 }
 
 export interface CabeceraPersistida extends Omit<CabeceraPedido, 'estado'> {
@@ -46,6 +50,21 @@ export function listarCabecerasPedido(alcance: AlcancePedido): Promise<CabeceraP
   );
 }
 
+export function listarHistorialConsumidor(consumidorId: number, cursor: number | null, limite: number) {
+  // Resolver la fecha en PostgreSQL conserva microsegundos y evita aceptar un cursor de otro comprador.
+  const desde = cursor === null ? '' : `AND (p.fecha_creacion, p.id) <= (
+    SELECT fecha_creacion, id FROM pedidos WHERE consumidor_id = $1 AND id = $3
+  )`;
+  return consultar<CabeceraPersistida & { cooperativa_nombre: string }>(
+    `SELECT p.id, p.consumidor_id, p.cooperativa_id, p.estado, p.total, p.fecha_creacion,
+        p.fecha_actualizacion, p.fecha_entrega, c.nombre AS cooperativa_nombre
+     FROM pedidos p JOIN cooperativas c ON c.id = p.cooperativa_id
+     WHERE p.consumidor_id = $1 ${desde}
+     ORDER BY p.fecha_creacion DESC, p.id DESC LIMIT $2`,
+    cursor === null ? [consumidorId, limite] : [consumidorId, limite, cursor],
+  );
+}
+
 export async function buscarCabeceraPedido(
   cliente: PoolClient, id: number, alcance: AlcancePedido, bloquear = false,
 ): Promise<CabeceraPersistida | undefined> {
@@ -58,8 +77,9 @@ export async function buscarCabeceraPedido(
 
 export async function listarDetallesPedido(cliente: PoolClient, id: number): Promise<DetallePersistido[]> {
   const resultado = await cliente.query<DetallePersistido>(
-    `SELECT id, pedido_id, producto_id, cantidad, precio_unitario
-     FROM detalle_pedido WHERE pedido_id = $1 ORDER BY id`, [id],
+    `SELECT d.id, d.pedido_id, d.producto_id, d.cantidad, d.precio_unitario, p.nombre AS producto_nombre
+     FROM detalle_pedido d JOIN productos p ON p.id = d.producto_id
+     WHERE d.pedido_id = $1 ORDER BY d.id`, [id],
   );
   return resultado.rows;
 }
@@ -90,7 +110,7 @@ export async function insertarPedido(cliente: PoolClient, entrada: NuevoPedido, 
 }
 
 export async function insertarDetalle(cliente: PoolClient, pedidoId: number, item: ItemNuevoPedido, precio: string) {
-  const resultado = await cliente.query<DetallePersistido>(
+  const resultado = await cliente.query<DetalleCreado>(
     `INSERT INTO detalle_pedido (pedido_id, producto_id, cantidad, precio_unitario)
      VALUES ($1, $2, $3, $4)
      RETURNING id, pedido_id, producto_id, cantidad, precio_unitario`,

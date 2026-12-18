@@ -295,6 +295,15 @@ paths:
         Los estados históricos confirmado y en_preparacion cuentan como recibidos.
         Dentro de cada estado, los pedidos se ordenan por fecha de creación descendente y luego por ID descendente.
         Para el consumidor se aplica el mismo orden cronológico a todos sus pedidos, independientemente del estado.
+        Sin parámetros devuelve la lista completa. Con limite=10 devuelve una página del historial
+        del consumidor. El cursor es el primer pedido de la página siguiente y requiere limite=10.
+      parameters:
+        - name: limite
+          in: query
+          schema: { type: integer, enum: [10] }
+        - name: cursor
+          in: query
+          schema: { $ref: '#/components/schemas/Identificador' }
       security: [{ sesionCookie: [] }]
       responses:
         '200':
@@ -302,8 +311,12 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: '#/components/schemas/ResumenPedido' }
+                oneOf:
+                  - type: array
+                    items: { $ref: '#/components/schemas/ResumenPedido' }
+                  - $ref: '#/components/schemas/PaginaCompras'
+        '400': { $ref: '#/components/responses/EntradaInvalida' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
         '401': { $ref: '#/components/responses/NoAutenticado' }
         '403': { $ref: '#/components/responses/NoAutorizado' }
         '500': { $ref: '#/components/responses/ErrorInterno' }
@@ -737,6 +750,24 @@ components:
         fecha_creacion: { type: string, format: date-time }
         fecha_actualizacion: { type: string, format: date-time }
         fecha_entrega: { type: [string, 'null'], format: date-time }
+    PaginaCompras:
+      type: object
+      required: [pedidos, siguiente_cursor]
+      properties:
+        pedidos:
+          type: array
+          maxItems: 10
+          items:
+            allOf:
+              - $ref: '#/components/schemas/ResumenPedido'
+              - type: object
+                required: [cooperativa_nombre]
+                properties:
+                  cooperativa_nombre: { type: string }
+        siguiente_cursor:
+          oneOf:
+            - $ref: '#/components/schemas/Identificador'
+            - type: 'null'
     PedidoConsultado:
       allOf:
         - $ref: '#/components/schemas/ResumenPedido'
@@ -745,7 +776,10 @@ components:
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/DetallePedido' }
+              items:
+                allOf:
+                  - $ref: '#/components/schemas/DetallePedido'
+                  - required: [producto_nombre]
     VentaPorProductoMes:
       type: object
       required: [mes, producto_id, producto, unidades, importe]
@@ -823,6 +857,9 @@ components:
           $ref: '#/components/schemas/Identificador'
         pedido_id:
           $ref: '#/components/schemas/Identificador'
+        producto_nombre:
+          type: string
+          description: Nombre actual del producto al consultar o actualizar el pedido.
         producto_id:
           $ref: '#/components/schemas/Identificador'
         cantidad:

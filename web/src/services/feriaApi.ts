@@ -2,7 +2,7 @@ import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { cabeceraCsrf } from './sesion.service';
 import { expirarSesion, type EstadoSesion } from '../store/slices/sesionSlice';
 import type { Cooperativa, VentaPorProductoMes } from '../types/cooperativa';
-import type { EstadoGestion, NuevoPedido, PedidoConsultado, PedidoCreado, ResumenPedido } from '../types/pedido';
+import type { EstadoGestion, NuevoPedido, PaginaCompras, PedidoConsultado, PedidoCreado, ResumenPedido } from '../types/pedido';
 import type { DatosProducto, EdicionProducto, ProductoPropio } from '../types/producto';
 
 function sesionActual(estado: unknown) {
@@ -56,6 +56,17 @@ export const feriaApi = createApi({
       query: () => 'pedidos',
       providesTags: [{ type: 'Pedidos', id: 'LISTA' }],
     }),
+    historial: construir.infiniteQuery<PaginaCompras, void, number | null>({
+      infiniteQueryOptions: {
+        initialPageParam: null,
+        getNextPageParam: (pagina) => pagina.siguiente_cursor,
+      },
+      query: ({ pageParam }) => ({
+        url: 'pedidos',
+        params: { limite: 10, cursor: pageParam ?? undefined },
+      }),
+      providesTags: [{ type: 'Pedidos', id: 'LISTA' }],
+    }),
     detallePedido: construir.query<PedidoConsultado, number>({
       query: (id) => `pedidos/${id}`,
       providesTags: (_resultado, _error, id) => [{ type: 'Pedidos', id }],
@@ -83,6 +94,6 @@ export const feriaApi = createApi({
 
 export const {
   useCooperativasQuery, useProductosPropiosQuery, useCrearProductoMutation, useEditarProductoMutation,
-  useEliminarProductoMutation, usePedidosQuery, useDetallePedidoQuery, useLazyDetallePedidoQuery,
+  useEliminarProductoMutation, usePedidosQuery, useHistorialInfiniteQuery, useDetallePedidoQuery, useLazyDetallePedidoQuery,
   useCrearPedidoMutation, useConfirmarPedidoMutation, useActualizarEstadoPedidoMutation, useVentasQuery,
 } = feriaApi;

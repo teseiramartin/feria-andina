@@ -26,6 +26,15 @@ export interface ResumenPedido {
   fecha_entrega: string | null;
 }
 
+export interface Compra extends ResumenPedido {
+  cooperativa_nombre: string;
+}
+
+export interface PaginaCompras {
+  pedidos: Compra[];
+  siguiente_cursor: number | null;
+}
+
 type DetallePedido = NuevoPedido['items'][number] & {
   id: number;
   pedido_id: number;
@@ -33,7 +42,10 @@ type DetallePedido = NuevoPedido['items'][number] & {
 };
 
 export interface PedidoConsultado extends ResumenPedido {
-  items: DetallePedido[];
+  items: (DetallePedido & { producto_nombre: string })[];
 }
 
-export type PedidoCreado = Omit<PedidoConsultado, 'estado' | 'fecha_entrega'> & { estado: 'pendiente' };
+export type PedidoCreado = Omit<ResumenPedido, 'estado' | 'fecha_entrega'> & {
+  estado: 'pendiente';
+  items: DetallePedido[];
+};
