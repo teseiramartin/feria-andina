@@ -14,11 +14,14 @@ import { navegar } from '../../hooks/useRuta';
 import { Enlace } from './Enlace';
 import { formatearPrecio } from './formatoPrecio';
 
-export function DetallePedido({ integrado, cerrar }: { integrado: boolean; cerrar: () => void }) {
+export function DetallePedido({ integrado, enCatalogo, cerrar }: {
+  integrado: boolean; enCatalogo: boolean; cerrar: () => void;
+}) {
   const enviando = useAppSelector(seleccionarEnviandoPedido);
   const reducido = useMediaQuery('(prefers-reduced-motion: reduce)');
   const enfocarTitulo = useCallback((titulo: HTMLHeadingElement | null) => {
-    if (integrado) titulo?.focus({ preventScroll: true });
+    // Al agregar desde una tarjeta, mantener el foco en el catálogo.
+    if (integrado && document.activeElement?.id === 'boton-carrito') titulo?.focus({ preventScroll: true });
   }, [integrado]);
   const [error, setError] = useState('');
   const [pedido, setPedido] = useState<PedidoConsultado>();
@@ -78,8 +81,13 @@ export function DetallePedido({ integrado, cerrar }: { integrado: boolean; cerra
 
   function volver() {
     salir();
-    if (window.location.pathname !== '/') navegar('/');
+    if (!enCatalogo) navegar('/');
     else document.getElementById('titulo-catalogo')?.focus();
+  }
+
+  function quitar(productoId: number) {
+    despachar(editarCantidad({ productoId, cantidad: 0 }));
+    if (enCatalogo && lineas.length === 1) salir();
   }
 
   const contenido = (
@@ -129,7 +137,7 @@ export function DetallePedido({ integrado, cerrar }: { integrado: boolean; cerra
                           disabled={enviando || cantidad >= producto.stock}
                           onClick={() => despachar(editarCantidad({ productoId: producto.id, cantidad: cantidad + 1 }))}>+</Button>
                         <Button aria-label={`Quitar ${producto.nombre} del pedido`} disabled={enviando}
-                          onClick={() => despachar(editarCantidad({ productoId: producto.id, cantidad: 0 }))}>Quitar</Button>
+                          onClick={() => quitar(producto.id)}>Quitar</Button>
                       </Stack>
                     </Box>
                   ))}
@@ -140,9 +148,7 @@ export function DetallePedido({ integrado, cerrar }: { integrado: boolean; cerra
             {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
           </Box>
           <Stack spacing={1} sx={{ mt: 2 }}>
-            {lineas.length === 0
-              ? <Button onClick={volver} variant="outlined">Volver al catálogo</Button>
-              : <Button onClick={salir} disabled={enviando}>Seguir explorando</Button>}
+            {lineas.length === 0 && <Button onClick={volver} variant="outlined">Volver al catálogo</Button>}
             {!usuario && lineas.length > 0 && <Button component={Enlace} onClick={salir} href="/ingresar?volver=pedido" variant="contained">
               Ingresar para confirmar
             </Button>}
