@@ -1,8 +1,8 @@
-# PostgreSQL M4 · Preparación y ejecución pendientes
+# PostgreSQL M4 · Preparación inicial y pruebas
 
-> Esta guía registra el alcance de M4. Para usar el login o ejecutar la integración actual, completá también la [migración 002 y la preparación de M6](postgresql-m6.md#preparar-postgresql).
+> Esta guía registra el esquema de M4. Para una instalación nueva seguí el [README](../README.md#postgresql-esquema-y-datos-de-ejemplo). Si ya tenés la base, revisá las [migraciones pendientes hasta la 004](postgresql-m6.md#preparar-postgresql).
 
-Los scripts están preparados, **no ejecutados**. El agente no creó bases, roles ni tablas, no se conectó a PostgreSQL y no leyó archivos `.env`. La integración no está aprobada hasta ejecutarse contra la base real independiente.
+El autor ejecutó la integración en una base independiente y registró los [resultados de M4](bitacora-m4.md#verificaciones-posteriores-a-sec-01).
 
 ## 1. Preparación manual en pgAdmin
 
