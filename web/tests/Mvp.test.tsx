@@ -453,11 +453,11 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
   });
 
   it('muestra solo la transición válida y conserva la precisión de los importes en ventas', async () => {
-    let pedido = { ...resumen, items };
-    const otroRecibido = { ...resumen, id: 11 };
+    let pedido = { ...resumen, cooperativa_nombre: cooperativa.nombre, items };
+    const otroRecibido = { ...resumen, id: 11, cooperativa_nombre: cooperativa.nombre };
     simularApi(async (ruta, metodo, solicitud) => {
-      if (ruta === '/api/pedidos') {
-        return respuesta(pedido.estado === 'recibido' ? [pedido, otroRecibido] : [otroRecibido, pedido]);
+      if (ruta === '/api/pedidos?limite=10') {
+        return respuesta({ pedidos: [pedido, otroRecibido], siguiente_cursor: null });
       }
       if (ruta === '/api/pedidos/12') return respuesta(pedido);
       if (ruta === '/api/cooperativa/productos') return respuesta([{ ...producto, activo: true }]);
@@ -472,20 +472,26 @@ describe('frontend del MVP con respuestas HTTP controladas', () => {
       throw Error(`Ruta inesperada: ${ruta}`);
     });
     montar('/cooperativa/pedidos', 'cooperativa');
-    const verPedido = await screen.findByRole('button', { name: 'Ver pedido #12' });
-    const titulosPedidos = () => screen.getAllByRole('heading', { name: /^Pedido #/ }).map((titulo) => titulo.textContent);
-    expect(titulosPedidos()).toEqual(['Pedido #12', 'Pedido #11']);
+    const verPedido = await screen.findByRole('button', { name: 'Ver detalle del pedido #12', expanded: false });
+    const tarjeta = within(verPedido.closest('li')!);
+    expect(tarjeta.getByRole('heading', { name: cooperativa.nombre })).toBeDefined();
+    expect(tarjeta.getByText(/Pedido #12/).querySelector('time')?.dateTime).toBe(fecha);
+    expect(tarjeta.getByText('Recibido')).toBeDefined();
+    expect(tarjeta.getByText(/25,50/)).toBeDefined();
     fireEvent.click(verPedido);
+    expect(await tarjeta.findByText('Maíz morado')).toBeDefined();
+    expect(tarjeta.getByText(/Cantidad 1 .*25,50 por unidad/)).toBeDefined();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Marcar entregado' })).toBeNull();
     fireEvent.click(await screen.findByRole('button', { name: 'Marcar preparado' }));
     const entregar = await screen.findByRole('button', { name: 'Marcar entregado' });
     await waitFor(() => expect(entregar).toHaveProperty('disabled', false));
     fireEvent.click(entregar);
-    const dialogo = screen.getByRole('dialog');
-    expect(await within(dialogo).findByText('Entregado')).toBeDefined();
-    expect(within(dialogo).queryByRole('button', { name: /marcar/i })).toBeNull();
-    fireEvent.click(within(dialogo).getByRole('button', { name: 'Cerrar' }));
-    await waitFor(() => expect(titulosPedidos()).toEqual(['Pedido #11', 'Pedido #12']));
+    expect(await tarjeta.findByText('Entregado')).toBeDefined();
+    expect(tarjeta.queryByRole('button', { name: /marcar/i })).toBeNull();
+    fireEvent.click(tarjeta.getByRole('button', { name: 'Ocultar detalle del pedido #12', expanded: true }));
+    expect(tarjeta.queryByText('Maíz morado')).toBeNull();
+    expect(screen.getAllByText(/^Pedido #/)[0]?.textContent).toContain('Pedido #12');
     fireEvent.click(await screen.findByRole('link', { name: 'Ventas' }));
     expect(await screen.findByText('Maíz morado')).toBeDefined();
     expect(screen.getByRole('cell', { name: /9\.007\.199\.254\.740\.993,01/ })).toBeDefined();

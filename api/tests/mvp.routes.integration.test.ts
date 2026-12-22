@@ -228,6 +228,34 @@ describe('RF1–RF5 con PostgreSQL real, sin mocks', () => {
     expect(await listarIds(comprador)).toEqual([18, 16, 15, 14, 12, 11, 13]);
   });
 
+  it('pagina los pedidos visibles de la cooperativa por fecha e id, sin reordenar al prepararlos', async () => {
+    const cooperativa = await autenticarComo('cooperativa');
+    const consultar = (cursor?: number) => autorizar(request(app).get(
+      '/pedidos?limite=10' + (cursor === undefined ? '' : '&cursor=' + cursor),
+    ), cooperativa);
+    await pool.query(`
+      INSERT INTO pedidos (id, consumidor_id, cooperativa_id, estado, total, fecha_creacion)
+      SELECT id, 1, 1, 'recibido', 10, '2026-12-01T10:00Z' FROM generate_series(1, 11) AS id
+    `);
+    await pool.query(`
+      INSERT INTO pedidos (id, consumidor_id, cooperativa_id, estado, total, fecha_creacion) VALUES
+        (12, 4, 1, 'entregado', 20, '2026-12-02T10:00Z'),
+        (13, 1, 1, 'pendiente', 10, '2026-12-03T10:00Z'),
+        (14, 1, 2, 'recibido',  10, '2026-12-03T10:00Z'),
+        (15, 1, 1, 'cancelado', 10, '2026-12-03T10:00Z')
+    `);
+    const primera = await consultar().expect(200);
+    expect(primera.body.pedidos.map(({ id }: { id: number }) => id)).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3]);
+    expect(primera.body.pedidos[0]).toMatchObject({ cooperativa_nombre: 'Cooperativa test', total: 20 });
+    expect(primera.body.siguiente_cursor).toBe(2);
+    await cambiarEstado(11, 'preparado', cooperativa).expect(200);
+    expect((await consultar().expect(200)).body.pedidos[1]).toMatchObject({ id: 11, estado: 'preparado' });
+    const ultima = await consultar(2).expect(200);
+    expect(ultima.body.pedidos.map(({ id }: { id: number }) => id)).toEqual([2, 1]);
+    expect(ultima.body.siguiente_cursor).toBeNull();
+    for (const oculto of [13, 14, 15]) await consultar(oculto).expect(404);
+  });
+
   it('solo permite una confirmación concurrente sobre la última unidad', async () => {
     await pool.query('UPDATE productos SET stock = 1 WHERE id = 7');
     const comprador = await autenticarComo('comprador');

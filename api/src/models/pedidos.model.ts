@@ -50,18 +50,20 @@ export function listarCabecerasPedido(alcance: AlcancePedido): Promise<CabeceraP
   );
 }
 
-export function listarHistorialConsumidor(consumidorId: number, cursor: number | null, limite: number) {
-  // Resolver la fecha en PostgreSQL conserva microsegundos y evita aceptar un cursor de otro comprador.
-  const desde = cursor === null ? '' : `AND (p.fecha_creacion, p.id) <= (
-    SELECT fecha_creacion, id FROM pedidos WHERE consumidor_id = $1 AND id = $3
+export function listarHistorial(alcance: AlcancePedido, cursor: number | null, limite: number) {
+  // Resolver la fecha en PostgreSQL conserva microsegundos. El cursor debe ser visible para la misma cuenta.
+  const desde = cursor === null ? '' : `AND (fecha_creacion, id) <= (
+    SELECT fecha_creacion, id FROM pedidos WHERE ${filtroPorAlcance} AND id = $4
   )`;
+  const parametros = [...valoresAlcance(alcance), limite];
+  if (cursor !== null) parametros.push(cursor);
   return consultar<CabeceraPersistida & { cooperativa_nombre: string }>(
-    `SELECT p.id, p.consumidor_id, p.cooperativa_id, p.estado, p.total, p.fecha_creacion,
-        p.fecha_actualizacion, p.fecha_entrega, c.nombre AS cooperativa_nombre
-     FROM pedidos p JOIN cooperativas c ON c.id = p.cooperativa_id
-     WHERE p.consumidor_id = $1 ${desde}
-     ORDER BY p.fecha_creacion DESC, p.id DESC LIMIT $2`,
-    cursor === null ? [consumidorId, limite] : [consumidorId, limite, cursor],
+    `SELECT p.*, c.nombre AS cooperativa_nombre
+     FROM (SELECT ${columnasCabecera} FROM pedidos WHERE ${filtroPorAlcance} ${desde}
+           ORDER BY fecha_creacion DESC, id DESC LIMIT $3) p
+     JOIN cooperativas c ON c.id = p.cooperativa_id
+     ORDER BY p.fecha_creacion DESC, p.id DESC`,
+    parametros,
   );
 }
 

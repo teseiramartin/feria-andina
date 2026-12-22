@@ -2,7 +2,7 @@ import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { cabeceraCsrf } from './sesion.service';
 import { expirarSesion, type EstadoSesion } from '../store/slices/sesionSlice';
 import type { Cooperativa, VentaPorProductoMes } from '../types/cooperativa';
-import type { EstadoGestion, NuevoPedido, PaginaCompras, PedidoConsultado, PedidoCreado, ResumenPedido } from '../types/pedido';
+import type { EstadoGestion, NuevoPedido, PaginaCompras, PedidoConsultado, PedidoCreado } from '../types/pedido';
 import type { DatosProducto, EdicionProducto, ProductoPropio } from '../types/producto';
 
 function sesionActual(estado: unknown) {
@@ -52,10 +52,6 @@ export const feriaApi = createApi({
       query: (id) => ({ url: `cooperativa/productos/${id}`, method: 'DELETE' }),
       invalidatesTags: (_resultado, error) => error ? [] : ['ProductosPropios'],
     }),
-    pedidos: construir.query<ResumenPedido[], void>({
-      query: () => 'pedidos',
-      providesTags: [{ type: 'Pedidos', id: 'LISTA' }],
-    }),
     historial: construir.infiniteQuery<PaginaCompras, void, number | null>({
       infiniteQueryOptions: {
         initialPageParam: null,
@@ -94,6 +90,6 @@ export const feriaApi = createApi({
 
 export const {
   useCooperativasQuery, useProductosPropiosQuery, useCrearProductoMutation, useEditarProductoMutation,
-  useEliminarProductoMutation, usePedidosQuery, useHistorialInfiniteQuery, useDetallePedidoQuery, useLazyDetallePedidoQuery,
+  useEliminarProductoMutation, useHistorialInfiniteQuery, useDetallePedidoQuery, useLazyDetallePedidoQuery,
   useCrearPedidoMutation, useConfirmarPedidoMutation, useActualizarEstadoPedidoMutation, useVentasQuery,
 } = feriaApi;

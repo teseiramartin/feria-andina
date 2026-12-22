@@ -27,11 +27,12 @@ function conDetalle(pedido: Compra) {
   };
 }
 
-function montar(responder: (ruta: string, solicitud: Request) => Response) {
+function montar(responder: (ruta: string, solicitud: Request) => Response, gestionar = false) {
   const store = crearStore();
   store.dispatch(guardarSesion({
     expires_in: 3600,
-    usuario: { id: 7, nombre: 'Ana', rol: 'consumidor', cooperativa_id: null },
+    usuario: gestionar ? { id: 8, nombre: 'Coordinación', rol: 'cooperativa', cooperativa_id: 2 }
+      : { id: 7, nombre: 'Ana', rol: 'consumidor', cooperativa_id: null },
   }));
   const solicitudes: string[] = [];
   vi.stubGlobal('fetch', async (solicitud: Request) => {
@@ -40,13 +41,13 @@ function montar(responder: (ruta: string, solicitud: Request) => Response) {
     solicitudes.push(solicitud.method + ' ' + ruta);
     return responder(ruta, solicitud);
   });
-  render(<Provider store={store}><ThemeProvider theme={temaFeria}><Pedidos /></ThemeProvider></Provider>, {
+  render(<Provider store={store}><ThemeProvider theme={temaFeria}><Pedidos gestionar={gestionar} /></ThemeProvider></Provider>, {
     reactStrictMode: true,
   });
   return { store, solicitudes };
 }
 
-describe('Mis pedidos', () => {
+describe('Historial de pedidos', () => {
   it('identifica cada compra cerrada y permite consultar sus precios históricos sin cargar el catálogo', async () => {
     const pedido = compra(8);
     const { solicitudes } = montar((ruta) => {
@@ -75,7 +76,7 @@ describe('Mis pedidos', () => {
     expect(solicitudes).toEqual(['GET /api/pedidos?limite=10', 'GET /api/pedidos/8']);
   });
 
-  it('agrega lotes de diez, conserva detalles abiertos y enfoca el primer pedido nuevo', async () => {
+  it.each(['consumidor', 'cooperativa'])('%s agrega lotes de diez, conserva detalles abiertos y enfoca el primer pedido nuevo', async (rol) => {
     const todos = Array.from({ length: 21 }, (_, indice) => compra(21 - indice));
     const { solicitudes } = montar((ruta) => {
       if (ruta === '/api/pedidos?limite=10') return Response.json({ pedidos: todos.slice(0, 10), siguiente_cursor: 11 });
@@ -85,7 +86,7 @@ describe('Mis pedidos', () => {
       });
       if (ruta === '/api/pedidos?limite=10&cursor=1') return Response.json({ pedidos: todos.slice(20), siguiente_cursor: null });
       throw Error(ruta);
-    });
+    }, rol === 'cooperativa');
     const ids = () => screen.getAllByText(/^Pedido #/).map((texto) => texto.textContent?.split(' · ')[0]);
     fireEvent.click(await screen.findByRole('button', { name: 'Ver detalle del pedido #21' }));
     expect(await screen.findByText('Ovillo de lana cruda')).toBeDefined();

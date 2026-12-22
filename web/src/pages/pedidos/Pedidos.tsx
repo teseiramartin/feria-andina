@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Alert, Box, Button, Chip, Container, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Stack, Typography,
+  Alert, Button, Chip, Container, Paper, Stack, Typography,
 } from '@mui/material';
 import { EstadoConsulta } from '../../components/common/EstadoConsulta';
 import { formatearPrecio } from '../../components/common/formatoPrecio';
@@ -8,7 +8,7 @@ import { useAppDispatch } from '../../hooks/useAppDispatch';
 import { useAppSelector } from '../../hooks/useAppSelector';
 import { useConfirmarPedido } from '../../hooks/useConfirmarPedido';
 import {
-  feriaApi, useActualizarEstadoPedidoMutation, useDetallePedidoQuery, useHistorialInfiniteQuery, usePedidosQuery,
+  feriaApi, useActualizarEstadoPedidoMutation, useDetallePedidoQuery, useHistorialInfiniteQuery,
 } from '../../services/feriaApi';
 import { estadoApi, mensajeApi } from '../../services/erroresApi';
 import { finalizarEnvio, iniciarEnvio, seleccionarEnviandoPedido } from '../../store/slices/carritoSlice';
@@ -32,13 +32,15 @@ export function Pedidos({ gestionar = false }: { gestionar?: boolean }) {
       <Typography component="h1" variant="h2" sx={{ mb: 2.5 }}>
         {gestionar ? 'Pedidos de la cooperativa' : 'Mis pedidos'}
       </Typography>
-      {gestionar ? <PedidosCooperativa /> : <Historial />}
+      <Historial gestionar={gestionar} />
     </Container>
   );
 }
 
-function Historial() {
+function Historial({ gestionar }: { gestionar: boolean }) {
   const consulta = useHistorialInfiniteQuery(undefined);
+  const mensajeVacio = gestionar ? 'Los pedidos aparecerán acá cuando el comprador los confirme.'
+    : 'Tus pedidos aparecerán acá cuando los armes en el catálogo.';
   const lista = useRef<HTMLOListElement>(null);
   const verMas = useRef<HTMLButtonElement>(null);
   const primerNuevo = useRef<number | null>(null);
@@ -58,9 +60,9 @@ function Historial() {
   return (
     <EstadoConsulta cargando={consulta.isLoading} error={consulta.isFetchNextPageError ? undefined : consulta.error}
       reintentar={consulta.refetch} mensaje="No se pudieron cargar los pedidos."
-      vacio={!pedidos.length ? 'Tus pedidos aparecerán acá cuando los armes en el catálogo.' : undefined}>
+      vacio={!pedidos.length ? mensajeVacio : undefined}>
       {pedidos.length > 0 && <ol className={historial.lista} ref={lista}>
-        {pedidos.map((pedido) => <TarjetaCompra key={pedido.id} pedido={pedido} />)}
+        {pedidos.map((pedido) => <TarjetaPedido key={pedido.id} pedido={pedido} gestionar={gestionar} />)}
       </ol>}
       {consulta.isFetchNextPageError && <Alert severity="error">
         No se pudieron cargar más pedidos. Volvé a intentarlo.
@@ -76,7 +78,7 @@ function Historial() {
   );
 }
 
-function TarjetaCompra({ pedido }: { pedido: Compra }) {
+function TarjetaPedido({ pedido, gestionar }: { pedido: Compra; gestionar: boolean }) {
   const [abierto, setAbierto] = useState(false);
   const detalleId = `detalle-compra-${pedido.id}`;
   const accion = abierto ? 'Ocultar detalle' : 'Ver detalle';
@@ -97,48 +99,13 @@ function TarjetaCompra({ pedido }: { pedido: Compra }) {
         </Button>
       </div>
       <div id={detalleId} hidden={!abierto}>
-        {abierto && <Detalle id={pedido.id} />}
+        {abierto && <Detalle id={pedido.id} gestionar={gestionar} />}
       </div>
     </Paper>
   );
 }
 
-function PedidosCooperativa() {
-  const [seleccion, setSeleccion] = useState<number>();
-  const consulta = usePedidosQuery();
-  const pedidos = consulta.data ?? [];
-
-  return (
-    <>
-      <EstadoConsulta cargando={consulta.isLoading || consulta.isFetching} error={consulta.error}
-        reintentar={consulta.refetch} mensaje="No se pudieron cargar los pedidos."
-        vacio={pedidos.length === 0 ? 'Los pedidos aparecerán acá cuando el comprador los confirme.' : undefined}>
-        {pedidos.length > 0 && <Paper variant="outlined" component="ul" sx={{ m: 0, p: 0, listStyle: 'none' }}>
-          {pedidos.map((pedido) => (
-            <Box component="li" key={pedido.id} sx={{
-              p: 2, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center',
-              gap: 1.5, borderBottom: 1, borderColor: 'divider', '&:last-child': { borderBottom: 0 },
-            }}>
-              <div>
-                <Typography component="h2" variant="h3">Pedido #{pedido.id}</Typography>
-                <Typography variant="body2" color="text.secondary">{fechas.format(new Date(pedido.fecha_creacion))}</Typography>
-              </div>
-              <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                <Estado estado={pedido.estado} />
-                <Typography sx={{ fontWeight: 650 }}>{formatearPrecio(pedido.total)}</Typography>
-                <Button aria-label={`Ver pedido #${pedido.id}`} onClick={() => setSeleccion(pedido.id)}>Ver detalle</Button>
-              </Stack>
-            </Box>
-          ))}
-        </Paper>}
-      </EstadoConsulta>
-      {seleccion !== undefined && <Detalle id={seleccion} cerrarDialogo={() => setSeleccion(undefined)} />}
-    </>
-  );
-}
-
-function Detalle({ id, cerrarDialogo }: { id: number; cerrarDialogo?: () => void }) {
-  const gestionar = cerrarDialogo !== undefined;
+function Detalle({ id, gestionar }: { id: number; gestionar: boolean }) {
   const despachar = useAppDispatch();
   const detalle = useDetallePedidoQuery(id);
   const enviandoPedido = useAppSelector(seleccionarEnviandoPedido);
@@ -179,12 +146,6 @@ function Detalle({ id, cerrarDialogo }: { id: number; cerrarDialogo?: () => void
     <EstadoConsulta cargando={detalle.isFetching} error={detalle.error} reintentar={detalle.refetch}
       mensaje="No se pudo cargar el detalle.">
       {pedido && <Stack spacing={2}>
-        {gestionar && <Stack direction="row" useFlexGap spacing={1} sx={{
-          flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center',
-        }}>
-          <Estado estado={pedido.estado} />
-          <Typography color="text.secondary" variant="body2">{fechas.format(new Date(pedido.fecha_creacion))}</Typography>
-        </Stack>}
         <ul className={historial.productos}>
           {pedido.items.map((item) => (
             <li key={item.id}>
@@ -195,7 +156,6 @@ function Detalle({ id, cerrarDialogo }: { id: number; cerrarDialogo?: () => void
             </li>
           ))}
         </ul>
-        {gestionar && <Typography sx={{ fontWeight: 700 }}>Total {formatearPrecio(pedido.total)}</Typography>}
         {pedido.fecha_entrega && <Typography color="text.secondary" variant="body2">
           Entregado el {fechas.format(new Date(pedido.fecha_entrega))}
         </Typography>}
@@ -212,22 +172,10 @@ function Detalle({ id, cerrarDialogo }: { id: number; cerrarDialogo?: () => void
     </Button>
   );
 
-  if (!cerrarDialogo) return (
+  return (
     <Stack spacing={2} className={historial.detalle}>
       {contenido}
       {accion}
     </Stack>
-  );
-
-  return (
-    <Dialog open fullWidth maxWidth="sm" onClose={() => { if (!enCurso.current) cerrarDialogo(); }}
-      aria-labelledby="titulo-pedido-detalle">
-      <DialogTitle id="titulo-pedido-detalle">Pedido #{id}</DialogTitle>
-      <DialogContent dividers>{contenido}</DialogContent>
-      <DialogActions sx={{ flexWrap: 'wrap' }}>
-        <Button onClick={cerrarDialogo} disabled={guardando}>Cerrar</Button>
-        {accion}
-      </DialogActions>
-    </Dialog>
   );
 }
