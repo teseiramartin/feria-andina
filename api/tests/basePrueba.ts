@@ -66,6 +66,8 @@ export async function cargarDatosPrueba(pool: Pool): Promise<void> {
     await cliente.query(`INSERT INTO public.productos (id, cooperativa_id, nombre, precio, stock) VALUES
       (7, 1, 'Producto test', 0.10, 5), (8, 1, 'Segundo test', 0.20, 5),
       (9, 2, 'Otra cooperativa', 100.00, 5), (10, 1, 'Sin stock', 10.00, 0)`);
+    // Los IDs explícitos de los productos de prueba no avanzan la secuencia de las altas.
+    await cliente.query("SELECT setval('public.productos_id_seq', MAX(id)) FROM public.productos");
     await cliente.query('COMMIT');
   } catch (error: unknown) {
     await cliente.query('ROLLBACK');

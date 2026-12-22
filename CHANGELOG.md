@@ -22,7 +22,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) y las 
 - El login entrega el JWT en una cookie HttpOnly. Los clientes deben conservar la cookie en lugar de enviar `Authorization: Bearer`. El cuerpo del login contiene `usuario` y `expires_in`.
 - El catálogo distingue productos disponibles y agotados. La portada se compacta en móviles y las pantallas comparten un fondo andino sutil.
 - Al agregar productos como comprador, el detalle se abre automáticamente solo si cabe junto al catálogo. En móvil se abre desde el carrito.
-- **Mis pedidos** muestra tarjetas desplegables y carga el historial de diez en diez. **Ventas** permite elegir el mes de entrega o volver a **Todos los meses**.
+- **Mis pedidos** y **Pedidos** de la cooperativa muestran tarjetas desplegables y cargan el historial de diez en diez, del pedido más reciente al más antiguo.
+- **Ventas** permite elegir el mes de entrega o volver a **Todos los meses**.
 
 ### Security
 

@@ -293,12 +293,15 @@ paths:
       operationId: listarPedidosUsuario
       summary: Listar pedidos propios
       description: >
-        La cooperativa activa ve primero los recibidos, luego los preparados y por último los entregados.
-        Los estados históricos confirmado y en_preparacion cuentan como recibidos.
-        Dentro de cada estado, los pedidos se ordenan por fecha de creación descendente y luego por ID descendente.
-        Para el consumidor se aplica el mismo orden cronológico a todos sus pedidos, independientemente del estado.
-        Sin parámetros devuelve la lista completa. Con limite=10 devuelve una página del historial
-        del consumidor. El cursor es el primer pedido de la página siguiente y requiere limite=10.
+        El consumidor ve sus pedidos. La cooperativa activa solo ve sus pedidos recibidos, preparados
+        y entregados. Los estados históricos confirmado y en_preparacion cuentan como recibidos.
+        Con limite=10 ambos roles reciben hasta diez pedidos con el nombre de la cooperativa,
+        por fecha de creación descendente y luego por ID descendente, sin agrupar por estado.
+        Para continuar, enviar siguiente_cursor como cursor junto con limite=10. El cursor identifica
+        el primer pedido de la página siguiente. Si el pedido no existe o no es visible, se devuelve 404.
+        Sin parámetros el consumidor recibe la lista completa en el mismo orden. La cooperativa
+        recibe la lista completa agrupada por estado (recibidos, preparados y entregados),
+        con los pedidos más recientes primero dentro de cada grupo.
       parameters:
         - name: limite
           in: query

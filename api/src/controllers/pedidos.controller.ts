@@ -1,6 +1,6 @@
 import { validarIdRuta } from '../middlewares/validacion.middleware.js';
 import {
-  confirmarPedido, crearPedido, gestionarEstadoPedido, obtenerHistorialConsumidor, obtenerPedido, obtenerPedidos,
+  confirmarPedido, crearPedido, gestionarEstadoPedido, obtenerHistorial, obtenerPedido, obtenerPedidos,
 } from '../services/pedidos.service.js';
 import type { ManejadorApi } from '../types/autenticacion.js';
 import type { EstadoGestion, ManejadorListadoPedidos, ManejadorPedido, PedidoConsultado } from '../types/pedido.js';
@@ -12,7 +12,7 @@ export const registrarPedido: ManejadorPedido = async (_req, res) => {
 
 export const listarPedidosUsuario: ManejadorListadoPedidos = async (_req, res) => {
   const { usuario, paginacion } = res.locals;
-  res.json(paginacion ? await obtenerHistorialConsumidor(usuario.id, paginacion.cursor) : await obtenerPedidos(usuario));
+  res.json(paginacion ? await obtenerHistorial(usuario, paginacion.cursor) : await obtenerPedidos(usuario));
 };
 
 export const consultarPedido: ManejadorApi<PedidoConsultado> = async (req, res) => {

@@ -3,7 +3,7 @@ import { buscarCooperativaPedido } from '../models/cooperativas.model.js';
 import { buscarProductosPedido, descontarStock, type ProductoPedido } from '../models/productos.model.js';
 import {
   buscarCabeceraPedido, guardarEstadoPedido, insertarPedido, insertarDetalle, listarCabecerasPedido,
-  listarDetallesPedido, listarHistorialConsumidor, type CabeceraPersistida, type DetallePersistido,
+  listarDetallesPedido, listarHistorial, type CabeceraPersistida, type DetallePersistido,
 } from '../models/pedidos.model.js';
 import type { UsuarioAutenticado } from '../types/autenticacion.js';
 import { PEDIDOS_POR_PAGINA } from '../types/pedido.js';
@@ -111,9 +111,9 @@ export async function obtenerPedidos(usuario: UsuarioAutenticado): Promise<Resum
   return (await listarCabecerasPedido(alcanceDe(usuario))).map(resumirPedido);
 }
 
-export async function obtenerHistorialConsumidor(consumidorId: number, cursor: number | null): Promise<PaginaPedidos> {
+export async function obtenerHistorial(usuario: UsuarioAutenticado, cursor: number | null): Promise<PaginaPedidos> {
   // La fila adicional identifica el primer pedido que debe incluir la página siguiente.
-  const filas = await listarHistorialConsumidor(consumidorId, cursor, PEDIDOS_POR_PAGINA + 1);
+  const filas = await listarHistorial(alcanceDe(usuario), cursor, PEDIDOS_POR_PAGINA + 1);
   if (cursor !== null && filas[0]?.id !== cursor) throw pedidoNoEncontrado();
   return {
     pedidos: filas.slice(0, PEDIDOS_POR_PAGINA).map(({ cooperativa_nombre, ...cabecera }) => ({

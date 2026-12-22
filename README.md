@@ -135,7 +135,9 @@ Abrí [el catálogo por el proxy](http://127.0.0.1:5173/api/productos?cooperativ
 
 1. **Cooperativa.** Ingresá y creá un producto en **Mis productos** con precio y dos unidades de stock. Cerrá sesión.
 2. **Comprador.** Elegí la cooperativa de ejemplo y agregá una unidad del producto nuevo. Abrí el carrito del encabezado, elegí **Ingresar para confirmar** e iniciá sesión como comprador. Confirmá el pedido. En **Mis pedidos**, comprobá que figure como **Recibido** y abrí **Ver detalle**. Verificá que quede una unidad en el catálogo. Cerrá sesión.
-3. **Cooperativa.** Volvé a ingresar. En **Pedidos**, abrí el detalle y marcá **Preparado** y luego **Entregado**. En **Ventas**, elegí el **Mes de entrega**, comprobá la cantidad y el importe del producto y volvé a **Todos los meses**.
+3. **Cooperativa.** Volvé a ingresar. En **Pedidos**, desplegá el mismo pedido con **Ver detalle**. Comprobá las cantidades y los precios unitarios. Elegí **Marcar preparado** y luego **Marcar entregado**. En **Ventas**, elegí el **Mes de entrega**, comprobá la cantidad y el importe del producto y volvé a **Todos los meses**.
+
+En **Mis pedidos** y **Pedidos**, las tarjetas se ordenan de la más reciente a la más antigua. Si hay más de diez pedidos, **Ver más pedidos** carga hasta diez más sin cerrar los detalles abiertos.
 
 Si ya ingresaste como comprador, al agregar un producto en una pantalla amplia se abre **Tu pedido** al lado del catálogo. En móvil se actualiza el contador y podés seguir agregando productos hasta que toques el carrito. Al quitar el último producto en el catálogo, el detalle se cierra.
 

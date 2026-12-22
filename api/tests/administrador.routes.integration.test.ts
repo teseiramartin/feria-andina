@@ -127,6 +127,7 @@ describe('Panel global de solo lectura', () => {
       .send({ correo: 'comprador@example.test', contrasena, rol: 'administrador' }).expect(400);
     const admin = await ingresar();
     await admin.get('/pedidos').expect(403);
+    await admin.get('/pedidos?limite=10').expect(403);
     await admin.get('/pedidos/101').expect(403);
     await admin.post('/pedidos/101/confirmacion').set('X-Feria-CSRF', '1').expect(403);
     await admin.patch('/pedidos/104/estado').set('X-Feria-CSRF', '1').send({ estado: 'preparado' }).expect(403);
